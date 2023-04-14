@@ -28,7 +28,7 @@
     "lighting_slice": "False",
 
 
-    "show_grid": "False",
+    "show_grid": "True",
     "wireframe_vl": "False",
     "wireframe_slice": "False",
 

@@ -89,3 +89,7 @@ class Error:
         th.Text(message1)
         th.Text(message2)
         sys.exit()
+
+    def argumentIsEmptyString(self, option):
+        th.Text("Error: Argument of {0:s} may not be an empty string.".format(option))
+        sys.exit()

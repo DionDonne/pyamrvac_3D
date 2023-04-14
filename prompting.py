@@ -13,7 +13,7 @@ class Order:
         self.screenshot                 = None
         self.path                       = ""
         self.volume_scalar              = "density"
-        self.streamline_scalar          = ""
+        self.streamlines_scalar          = ""
         self.terminal_execution         = False
         self.plot_streamlines_pyvista   = False
         self.index                      = -1
@@ -119,8 +119,10 @@ class Order:
                 sys.exit()
             elif o in ("-p", "--path"):
                 self.path               = a
+                if a == "": eh.Error().argumentIsEmptyString("--path")
             elif o == "--ss":
                 self.screenshot         = str(a)
+                if a == "": eh.Error().argumentIsEmptyString("--ss")
             elif o == "--sl":
                 self.plot_streamlines   = True
             elif o == "--vl":
@@ -130,7 +132,8 @@ class Order:
                 self.volume_scalar      = a
             elif o == "--ssc":
                 self.plot_streamlines   = True
-                self.streamline_scalar  = a
+                self.streamlines_scalar  = a
+                print(a)
             elif o == "--np":
                 try:
                     self.np             = int(a)
@@ -218,7 +221,7 @@ class Order:
         dictionary["screenshot"]                = self.screenshot
         dictionary["path"]                      = self.path
         dictionary["volume_scalar"]             = self.volume_scalar
-        dictionary["streamline_scalar"]         = self.streamline_scalar
+        dictionary["streamlines_scalar"]         = self.streamlines_scalar
         dictionary["plot_streamlines_pyvista"]  = self.plot_streamlines_pyvista
         dictionary["index"]                     = self.index
         dictionary["sclim"]                     = self.sclim
