@@ -163,9 +163,9 @@ class ThreeD:
     # Visualise the data
     def createVisualisation(self, outputDir):
         print("Creating the visualisation.")
-        streamlines_var     = self.dict_arg["streamline_scalar"]
-        volume_scalar       = self.dict_arg["volume_scalar"] 
-        screenshot          = self.dict_arg["screenshot"]
+        streamlines_scalar     = self.dict_arg["streamlines_scalar"]
+        volume_scalar          = self.dict_arg["volume_scalar"] 
+        screenshot             = self.dict_arg["screenshot"]
 
         fileName            = self.pathObject.getFileNameNoExt(self.index)
 
@@ -251,26 +251,30 @@ class ThreeD:
 
         # Plot the streamlines saved in a txt file
         if (self.dict_arg["plot_streamlines"]) and (self.mesh_sl is not None):
-            if streamlines_var != "": 
-                self.mesh_sl[streamlines_var] = self.data_dict_sl[streamlines_var]
+            streamlines_bar_dict = None
 
-            streamlines_bar_dict = dict(title="Streamlines: " + streamlines_var, 
-                                    interactive=self.dict_dft["colorbar_streamlines_interactive"], 
-                                    vertical=self.dict_dft["colorbar_vertical"],
-                                    title_font_size=self.dict_dft["colorbar_title_font_size"],
-                                    label_font_size=self.dict_dft["colorbar_title_font_size"],
-                                    outline=self.dict_dft["colorbar_outline"], 
-                                    fmt=self.dict_dft["colorbar_streamlines_label_format"], 
-                                    width=self.dict_dft["colorbar_width"],
-                                    height=self.dict_dft["colorbar_height"],
-                                    position_x=self.dict_dft["colorbar_streamlines_x"],
-                                    position_y=self.dict_dft["colorbar_streamlines_y"],
-                                    n_labels=self.dict_dft["colorbar_n_labels"])
+            if streamlines_scalar != "": 
+                self.mesh_sl[streamlines_scalar] = self.data_dict_sl[streamlines_scalar]
+
+                streamlines_bar_dict = dict(title="Streamlines: " + streamlines_scalar, 
+                                        interactive=self.dict_dft["colorbar_streamlines_interactive"], 
+                                        vertical=self.dict_dft["colorbar_vertical"],
+                                        title_font_size=self.dict_dft["colorbar_title_font_size"],
+                                        label_font_size=self.dict_dft["colorbar_title_font_size"],
+                                        outline=self.dict_dft["colorbar_outline"], 
+                                        fmt=self.dict_dft["colorbar_streamlines_label_format"], 
+                                        width=self.dict_dft["colorbar_width"],
+                                        height=self.dict_dft["colorbar_height"],
+                                        position_x=self.dict_dft["colorbar_streamlines_x"],
+                                        position_y=self.dict_dft["colorbar_streamlines_y"],
+                                        n_labels=self.dict_dft["colorbar_n_labels"])
+
+            else: streamlines_scalar = None
 
             tubes = self.mesh_sl.tube(radius=self.dict_dft["tube_radius"])
             plotter.add_mesh(tubes,
                                 clim=self.dict_arg["sclim"],
-                                scalars=streamlines_var,
+                                scalars=streamlines_scalar,
                                 cmap=self.dict_dft["cmap_streamlines"],
                                 scalar_bar_args = streamlines_bar_dict,
                                 opacity=self.dict_dft["opacity_streamlines"],

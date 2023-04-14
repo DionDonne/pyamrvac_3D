@@ -41,7 +41,7 @@ class Order:
             plot_streamlines=True
             screenshot=False
             volume_scalar="density"
-            streamline_scalar="density"
+            streamlines_scalar="density"
             path = r"/volume2/scratch/diond/amrvac/tests/levitation_condensation_3D/data/default_lowres/"
             #path = r"/Users/diond/numerical/amrvac/tests/levitation_condensation_3D/data/default_lowres"
             index = "266"
@@ -51,7 +51,7 @@ class Order:
             np   = 1
 
             argv = ["python ", "-p", path, "--index", index, "--vsc", volume_scalar, "--vlim", vlim,
-                    "--vclim", vclim, "--ssc", streamline_scalar, "--slice"]
+                    "--vclim", vclim, "--ssc", streamlines_scalar, "--slice"]
 
             print(argv)
             self.readCommand(argv[1:])
