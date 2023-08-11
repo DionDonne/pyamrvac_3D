@@ -39,6 +39,7 @@ pathObject              = fh.Path(path_data)
 
 fileList                = pathObject.findFiles()
 datList                 = pathObject.getDatFiles()
+N_datfiles              = len(datList)
 datFile                 = None
 
 image_path              = ""
@@ -57,7 +58,7 @@ if screenshot is not None:
 
 # Delete existing data files that will be processed
 if arguments_dictionary["quantify"]: 
-    quant_none              = qs.Quant(None, None, None, None, None, None)
+    quant_none              = qs.Quant(None, pathObject, None, None, None, None)
     if quantitative_scalars is not None:
         for i in range(len(quantitative_scalars)):
             dimension                           = 1
@@ -71,10 +72,6 @@ if arguments_dictionary["quantify"]:
 
             if os.path.isfile(data_path): os.remove(data_path)
 
-    # Dion
-    if rays is not None:
-        pass
-
 def main():
     t1 = time.time()
     t2 = 0
@@ -87,8 +84,7 @@ def main():
             index_max = 0
             if plot_volume: index_max = int(len(datList)  - 1)
             else:
-                txtFiles  = pathObject.getTxtFiles()
-                index_max = int(len(txtFiles)/2  - 1)
+                index_max = int(N_datfiles  - 1)
 
         else:
             index_min = index1
@@ -176,7 +172,7 @@ def processData(index, index_min=-1, index_max=-1):
             for i in range(len(rays)):
                 ray = rays[i]
                 
-                if not pathObject.JSONFileExists(ray): 
+                if not pathObject.JSONFileExists(ray, name_format=qs.json_name_format_ray): 
                     ray_start   = rays_start[j]
                     ray_end     = rays_end[j]
                     j          += 1

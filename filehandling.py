@@ -168,18 +168,21 @@ class Path:
             os.makedirs(dir_path)
 
         if not os.path.isdir(sub_dir_path):
-            os.mkdir(sub_dir_path)
+            os.makedirs(sub_dir_path)
 
         return sub_dir_path
 
      # Output JSON file
-    def writeJSONFile(self, dictionary, file_name):
+    def writeJSONFile(self, dictionary, file_name, name_format=None):
         output_dir          = os.getcwd()
         output_dir          = os.path.expanduser(output_dir)
  
-        file_name           = file_name + ".json"
+        json_file           = file_name
+        if name_format is not None: json_file = name_format.format(file_name)
+        json_file           = json_file + ".json"
+
         output_dir_JSON     = os.path.join(output_dir, "json")
-        output_file_JSON    = os.path.join(output_dir_JSON, file_name)
+        output_file_JSON    = os.path.join(output_dir_JSON, json_file)
 
         if os.path.isfile(output_file_JSON): os.remove(output_file_JSON)
         if not os.path.isdir(output_dir_JSON): os.mkdir(output_dir_JSON)
@@ -188,12 +191,15 @@ class Path:
         with open(output_file_JSON, "w") as outfile: outfile.write(json_object)
 
     # Check if JSON file exists
-    def JSONFileExists(self, file_name):
+    def JSONFileExists(self, file_name, name_format=None):
         if file_name is None: return False
 
         else:
-            output_dir    = os.getcwd()
-            json_file     = file_name + ".json" 
+            output_dir      = os.getcwd()
+            json_file       = file_name
+            if name_format is not None: json_file = name_format.format(file_name)
+            json_file      += ".json"
+
             inputDirJSON  = os.path.join(output_dir, "json")
             inputFileJSON = os.path.join(inputDirJSON, json_file)
             inputFileJSON = os.path.expanduser(inputFileJSON)

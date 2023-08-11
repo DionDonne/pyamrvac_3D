@@ -89,7 +89,7 @@ class ThreeD:
             if rendering_type == "volume": scalar = self.dict_arg["volume_scalar"]
             elif rendering_type == "slice": scalar = self.dict_arg["slice_scalar"]
 
-            mesh[scalar] = np.array(ad[scalar])
+            mesh[scalar] = np.array(ad[scalar]) 
 
             if overwrite_mesh: 
                 if rendering_type == "volume": self.mesh_vl  = mesh

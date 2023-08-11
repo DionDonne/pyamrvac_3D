@@ -106,15 +106,49 @@ class Dat:
             if "_unit" in un: 
                 print("{0:10s}".format(un))
 
+    def getAllUnits(self):
+        variables   = self.getAllFields()
+
+        units       = []
+        for i, variable in enumerate(variables):
+            unit = None
+            if variable == "rho":
+                unit = str(self.ad.ds.density_unit.units)
+
+            elif variable in ("b1", "b2", "b3"):
+                unit = str(self.ad.ds.magnetic_unit.units)
+
+            elif variable in ("m1", "m2", "m3"):
+                unit = str(self.ad.ds.velocity_unit.units)
+
+            elif variable == "e":
+                unit = str(self.ad.ds.pressure_unit.units)
+
+            elif variable in ("x", "y", "z"):
+                unit = str(self.ad.ds.length_unit.units)
+
+            else:
+                unit = "code"
+
+            units.append(unit)
+        return units
+
+
+    def getUnitFactor(self, variable):
+        factor = 1.e0
+
+        if variable == "rho": factor = float(self.ad.ds.density_unit)
+        elif variable in ("b1", "b2", "b3"): factor = float(self.ad.ds.magnetic_unit)
+        elif variable in ("m1", "m2", "m3"): factor = float(self.ad.ds.velocity_unit)
+        elif variable == "e": factor = float(self.ad.ds.pressure_unit)
+        
+        return factor
+
+
     # Return all the fields
     def getAllFields(self):
         fields      = np.array(self.ds.field_list, dtype=str)
         variables   = fields[:,1]
-
-        # Change "rho" to "density"
-        rho_index   = np.argmax(variables == "rho")
-        variables   = np.delete(variables, rho_index)
-        variables   = np.append(variables, "density")
 
         # Add Coordinates
         variables   = np.insert(variables, 0, "z")

@@ -50,9 +50,9 @@ class Order:
             plot_streamlines    = True
             vsc                 = "Te"
             ssc                 ="Te"
-            path                = r"~/numerical/amrvac/tests/levitation_condensation_3D/final/data/"
-            #path                = r"/Users/diond/numerical/amrvac/tests/levitation_condensation_3D/reference_noinflow/data"
-            index               = "400"
+            #path                = r"~/numerical/amrvac/tests/levitation_condensation_3D/final/data/"
+            path                = r"/Users/diond/numerical/amrvac/tests/levitation_condensation_3D/model_candidate2/data"
+            index               = "0"
             sclim               = "0.0:1.8"
             vlim                = "0.:2.0"
             vclim               = "0.:1.8"
@@ -67,7 +67,7 @@ class Order:
             rs  = "[1., 1., 1.]"
             re  = "[1., 1., 2.]"
 
-            argv = ["python ", "-p", path, '-v', '--index', index, '--slice_scalar', vsc]
+            argv = ["python ", "-p", path, '-v', '--vsc', vsc, "--vlim", vlim, "--index", index]
             print(argv)
             self.readCommand(argv[1:])
 

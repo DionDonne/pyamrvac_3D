@@ -151,7 +151,7 @@ class Error:
         sys.exit()
 
     def rayCoordinatesUnknown(self, unknown_rays, n_rs, n_re):
-        th.Text("Error: There are {0:d} unknown rays; yet, {1:d} start-coordinates (--rs) and {2:d} end-coordinates (--re) are specified.".format(unknown_rays, n_rs, n_re))
+        th.Text("Error: There are {0:d} unknown ray(s); yet, {1:d} start-coordinate(s) (--rs) and {2:d} end-coordinate(s) (--re) are specified.".format(unknown_rays, n_rs, n_re))
         sys.exit()
         
     def wrongFormatList(self, argument):
