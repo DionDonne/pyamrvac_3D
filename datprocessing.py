@@ -292,62 +292,6 @@ class Dat:
         blockSize                       = standardBlockVolume * 2**refinementLevel
         return blockSize 
 
-    # Calculates the cell dimensions within one block by looking for the smallest dx value 
-    # within it.
-    # Arguments are:
-    # -- ad (dat): the data of the volume
-    # -- index (int): the index in the data
-    # Returns:
-    # -- (1 x 3)-array (dx, dy, dz) within a block
-    # Notes:
-    # -- It could be that within one block, two cells are not next to each other
-    #    in which case the smallest dx value will be chosen to avoid overlap
-    def calcDifferentials(self, ad, index1, index2, tol=0.001):
-        # Two out of three values will be zero so we need to find the non-zero value.
-        x_block                 = np.array(ad["x"][index1 : index2])
-        y_block                 = np.array(ad["y"][index1 : index2])
-        z_block                 = np.array(ad["z"][index1 : index2])
-
-        x_block_diff            = np.roll(x_block, -1) - x_block
-        y_block_diff            = np.roll(y_block, -1) - y_block
-        z_block_diff            = np.roll(z_block, -1) - z_block
-
-        dx1                     = 0.
-        dx2                     = 0.
-        dx3                     = 0.
-        if not all(x_block_diff == 0.):
-            dx1                     = np.min(np.abs(x_block_diff[x_block_diff != 0.]))
-        if not all(y_block_diff == 0.):
-            dx2                     = np.min(np.abs(y_block_diff[y_block_diff != 0.]))
-        if not all(z_block_diff == 0.):
-            dx3                     = np.min(np.abs(z_block_diff[z_block_diff != 0.]))
-
-        differentials           = np.array([dx1, dx2, dx3])
-        dx_nonzero_index        = np.argmax(differentials)
-        dx_nonzero              = differentials[dx_nonzero_index]
-
-        # If cells were not next to each other, dx will be much larger than at level 1
-        differentials_level1    = self.calcDifferentialsAtLevelOne()
-        if dx_nonzero > np.max(differentials_level1) * (1 + tol):
-            dx_nonzero = self.calcDifferentialsAtLevelOne()[dx_nonzero_index]
-
-        # Check if the axes are stretched relative to x3
-        factors                 = self.calcStretch()
-        stretched_axes          = self.checkStretch(factors)
-        if not stretched_axes:
-            dx1                 = dx_nonzero
-            dx2                 = dx_nonzero
-            dx3                 = dx_nonzero
-
-        # Renormalise with respect to non-zero differential
-        else:
-            factors             = factors / factors[dx_nonzero_index]
-            dx1                 = factors[0] * dx_nonzero   
-            dx2                 = factors[1] * dx_nonzero
-            dx3                 = factors[2] * dx_nonzero
-
-        differentials           = np.array([dx1, dx2, dx3])
-        return differentials
 
     # Calculates the cell dimensions at refinement level 1
     def calcDifferentialsAtLevelOne(self):
@@ -409,90 +353,41 @@ class Dat:
     # Returns a tuple [corners, cell_references] where 
     # -- corners (array): (8 * N x 3)-array with coordinates of every cell corner
     # -- cell_references (array): (N x 8)-array with references within the 'corners' variable
-    def unstructuredGridToCellData(self, ad):
-        # Every cell/cube has 8 corners
-        N_points                = ad["density"].size
-        if N_points == 0: return [[], []]
+    def unstructuredGridToCellData(self, grid):
+        N_points = grid["x"].size
 
         N_cellcorners           = 8 * N_points
         corners                 = np.zeros((N_cellcorners, 3)) 
         cell_references         = np.zeros((N_points, 9), dtype=np.int64)
         cell_references[:, 0]   = 8
 
-        block_indices    = self.examineVolume(ad)
+        offset  = np.arange(0, 8, 1, dtype=int) * N_points
+        x1      = np.array(grid["x"], dtype=float)
+        x2      = np.array(grid["y"], dtype=float)
+        x3      = np.array(grid["z"], dtype=float)            
+        dx      = np.array(grid["dx"], dtype=float)
+        dy      = np.array(grid["dy"], dtype=float)
+        dz      = np.array(grid["dz"], dtype=float)
 
-        N_blocks        = len(block_indices)
-        start_block_index = 0
-        pointer_cc      = 0
+        # Calculate cell corners
+        corners[offset[0] : offset[0] + N_points]  = np.stack((x1 - dx/2., x2 - dy/2., x3 - dz/2.), axis=1)
+        corners[offset[1] : offset[1] + N_points]  = np.stack((x1 + dx/2., x2 - dy/2., x3 - dz/2.), axis=1)  
+        corners[offset[2] : offset[2] + N_points]  = np.stack((x1 + dx/2., x2 + dy/2., x3 - dz/2.), axis=1)  
+        corners[offset[3] : offset[3] + N_points]  = np.stack((x1 - dx/2., x2 + dy/2., x3 - dz/2.), axis=1)  
+        corners[offset[4] : offset[4] + N_points]  = np.stack((x1 - dx/2., x2 - dy/2., x3 + dz/2.), axis=1)  
+        corners[offset[5] : offset[5] + N_points]  = np.stack((x1 + dx/2., x2 - dy/2., x3 + dz/2.), axis=1)  
+        corners[offset[6] : offset[6] + N_points]  = np.stack((x1 + dx/2., x2 + dy/2., x3 + dz/2.), axis=1)  
+        corners[offset[7] : offset[7] + N_points]  = np.stack((x1 - dx/2., x2 + dy/2., x3 + dz/2.), axis=1) 
 
-        # Calculate corners of cells from cell centre per block
-        for i in range(N_blocks):
-            start_block_index  = block_indices[i]
-            end_block_index    = 0
-            if i < N_blocks - 1:
-                # Since the data has been cut, blocks don't need to be adjacent in space.
-                # They are already adjacent in the "ad"-data array 
-                end_block_index = block_indices[i + 1]
-
-            else:
-                end_block_index = len(ad["x"])
-
-            dx, dy, dz          = [0., 0., 0.]
-
-            # If only one cell is present within the last block
-            if start_block_index == int(ad["z"].size) - 1:
-                dx, dy, dz      = self.calcDifferentialsAtLevelOne()#self.calcSmallestDifferential()#self.calcDifferentialsAtLevelOne()
-
-            elif i < N_blocks - 1:
-                # If only one cell is present within a block 
-                if block_indices[i + 1] - block_indices[i] == 1:
-                    dx, dy, dz      = self.calcDifferentialsAtLevelOne()#self.calcSmallestDifferential()#self.calcDifferentialsAtLevelOne()
-
-                # If multiple cells are present in a block
-                else:
-                    # Calculate differentials
-                    differentials       = self.calcDifferentials(ad, start_block_index, end_block_index)
-                    dx, dy, dz          = differentials
-
-            # If only one block is present
-            else:
-                differentials       = self.calcDifferentials(ad, start_block_index, end_block_index)
-                dx, dy, dz          = differentials
-
-            # Calculate block size (within each block the differential is the same)
-            blockSize       = 0
-            if i < N_blocks - 1: blockSize = block_indices[i + 1] - start_block_index
-            else:                blockSize = N_points - start_block_index
-            
-            # Slice the block out of the output
-            x1  = np.array(ad["x"][start_block_index : start_block_index + blockSize])        
-            x2  = np.array(ad["y"][start_block_index : start_block_index + blockSize])        
-            x3  = np.array(ad["z"][start_block_index : start_block_index + blockSize])
-
-            # Calculate cell corners
-            offset  = np.arange(0, 8, 1, dtype=int) * blockSize + pointer_cc
-            
-            corners[offset[0] : offset[0] + blockSize]  = np.stack((x1 - dx/2., x2 - dy/2., x3 - dz/2.), axis=1)
-            corners[offset[1] : offset[1] + blockSize]  = np.stack((x1 + dx/2., x2 - dy/2., x3 - dz/2.), axis=1)  
-            corners[offset[2] : offset[2] + blockSize]  = np.stack((x1 + dx/2., x2 + dy/2., x3 - dz/2.), axis=1)  
-            corners[offset[3] : offset[3] + blockSize]  = np.stack((x1 - dx/2., x2 + dy/2., x3 - dz/2.), axis=1)  
-            corners[offset[4] : offset[4] + blockSize]  = np.stack((x1 - dx/2., x2 - dy/2., x3 + dz/2.), axis=1)  
-            corners[offset[5] : offset[5] + blockSize]  = np.stack((x1 + dx/2., x2 - dy/2., x3 + dz/2.), axis=1)  
-            corners[offset[6] : offset[6] + blockSize]  = np.stack((x1 + dx/2., x2 + dy/2., x3 + dz/2.), axis=1)  
-            corners[offset[7] : offset[7] + blockSize]  = np.stack((x1 - dx/2., x2 + dy/2., x3 + dz/2.), axis=1)  
-
-            # Write cell references in the array
-            cell_references[start_block_index: start_block_index + blockSize][:,1] = pointer_cc + np.arange(          0,   blockSize, 1)  
-            cell_references[start_block_index: start_block_index + blockSize][:,2] = pointer_cc + np.arange(1*blockSize, 2*blockSize, 1)  
-            cell_references[start_block_index: start_block_index + blockSize][:,3] = pointer_cc + np.arange(2*blockSize, 3*blockSize, 1) 
-            cell_references[start_block_index: start_block_index + blockSize][:,4] = pointer_cc + np.arange(3*blockSize, 4*blockSize, 1)  
-            cell_references[start_block_index: start_block_index + blockSize][:,5] = pointer_cc + np.arange(4*blockSize, 5*blockSize, 1)  
-            cell_references[start_block_index: start_block_index + blockSize][:,6] = pointer_cc + np.arange(5*blockSize, 6*blockSize, 1)  
-            cell_references[start_block_index: start_block_index + blockSize][:,7] = pointer_cc + np.arange(6*blockSize, 7*blockSize, 1)  
-            cell_references[start_block_index: start_block_index + blockSize][:,8] = pointer_cc + np.arange(7*blockSize, 8*blockSize, 1)  
-
-            # Update variables
-            pointer_cc         += 8*blockSize
+        # Write cell references in the array
+        cell_references[:,1] = np.arange(0*N_points,   N_points, 1)  
+        cell_references[:,2] = np.arange(1*N_points, 2*N_points, 1)  
+        cell_references[:,3] = np.arange(2*N_points, 3*N_points, 1) 
+        cell_references[:,4] = np.arange(3*N_points, 4*N_points, 1)  
+        cell_references[:,5] = np.arange(4*N_points, 5*N_points, 1)  
+        cell_references[:,6] = np.arange(5*N_points, 6*N_points, 1)  
+        cell_references[:,7] = np.arange(6*N_points, 7*N_points, 1)  
+        cell_references[:,8] = np.arange(7*N_points, 8*N_points, 1) 
 
         return [corners, cell_references]
 
