@@ -1,9 +1,11 @@
 import prompting as pt
 import datprocessing as dp
 import filehandling as fh
-import visualisation as vz
+import visualisation_3D as vz
 import errorhandling as eh
 import jsonprocessing as jp
+import quantitativestudy as qs
+import visualisation_1D as vs1
 import os
 import json
 import subprocess
@@ -11,29 +13,67 @@ import multiprocessing, functools
 import numpy as np
 import time
 
-order = pt.Order()
-
 default_settings_path   = "defaultSettings.json"
 default_settings        = jp.JSON(default_settings_path).json_dict
 
+order                   = pt.Order(default_settings)
 arguments_dictionary    = order.getUserArguments()
+
+# Visualisation
 plot_volume             = arguments_dictionary["plot_volume"]
 plot_streamlines        = arguments_dictionary["plot_streamlines"]
-plot_slice              = arguments_dictionary["slice"]
+plot_slice              = arguments_dictionary["plot_slice"]
+screenshot              = arguments_dictionary["screenshot"]
+
+# Quantisation
+quantitative_scalars    = arguments_dictionary["quantitative_scalar"]
+data_types              = arguments_dictionary["data_type"]
+rays                    = arguments_dictionary["ray"]
+rays_start              = arguments_dictionary["ray_start"]
+rays_end                = arguments_dictionary["ray_end"]
 
 user_index              = arguments_dictionary["index"]
-path                    = arguments_dictionary["path"]
+path_data               = arguments_dictionary["path"]
 index1, index2          = order.index
-pathObject              = fh.Path(path)
+pathObject              = fh.Path(path_data)
 
 fileList                = pathObject.findFiles()
 datList                 = pathObject.getDatFiles()
 datFile                 = None
 
-image_path              = os.path.join(path, "png")
-animation_path          = os.path.join(image_path, "animation.mp4")
-images_path_format      = os.path.join(image_path, "data%04d.png")
+image_path              = ""
+animation_path          = ""
+images_path_format      = ""
 framerate               = int(default_settings["framerate"])
+
+time_array_1D           = np.zeros(len(datList))
+variable_array_1D       = np.zeros(len(datList))
+
+if screenshot is not None:
+    temp_path               = os.path.join(path_data, "png/3D")
+    image_path              = os.path.join(temp_path, screenshot)
+    animation_path          = os.path.join(image_path, "animation.mp4")
+    images_path_format      = os.path.join(image_path, "data%04d.png")
+
+# Delete existing data files that will be processed
+if arguments_dictionary["quantify"]: 
+    quant_none              = qs.Quant(None, None, None, None, None, None)
+    if quantitative_scalars is not None:
+        for i in range(len(quantitative_scalars)):
+            dimension                           = 1
+            qsc                                 = quantitative_scalars[i]
+            data_type                           = data_types[0]
+            if len(data_types) > 1: data_type   = data_types[i]
+            
+
+            file_name, folder_name, header      = quant_none.fileDetails(scalar=qsc, data_type=data_type)
+            data_path                           = os.path.join(path_data, "txt/{0:d}D/{1:s}/{2:s}".format(dimension, folder_name, file_name))
+
+            if os.path.isfile(data_path): os.remove(data_path)
+
+    # Dion
+    if rays is not None:
+        pass
 
 def main():
     t1 = time.time()
@@ -56,19 +96,23 @@ def main():
 
         index_list = np.arange(index_min, index_max + 1, dtype=int)
 
+        for index in index_list:
+            processData(index, index_min, index_max)
+            
         # For parallel processing, we need to use the map-expression. It only allows one argument
         # so we dump everything in a list 
-        number_processes    = len(index_list)
-        user_number_cores   = arguments_dictionary["np"]
-        number_cores        = min(user_number_cores, number_processes)
-        with multiprocessing.Pool(number_cores) as p:
-            processes = p.imap(functools.partial(processData, index_min=index_min, index_max=index_max),
-                               index_list)
-            p.close()
-            p.join()
+        #number_processes    = len(index_list)
+        #user_number_cores   = arguments_dictionary["np"]
+        #number_cores        = min(user_number_cores, number_processes)
+        #with multiprocessing.Pool(number_cores) as p:
+        #    processes = p.imap(functools.partial(processData, index_min=index_min, index_max=index_max),
+        #                       index_list)
+        #    p.close()
+        #    p.join()
 
+        
         t2 = time.time()
-        if default_settings["animate"]:
+        if arguments_dictionary['visualise'] and default_settings["animate"]:
             print("-"*100)  
             print("Merging images to produce an animation.")
             animate()
@@ -89,6 +133,7 @@ def main():
     print("--------------------------------------")
 
 def processData(index, index_min=-1, index_max=-1):
+
     if (index_min != -1) and (index_max != -1):
         print()
         print("-"*100)
@@ -97,17 +142,51 @@ def processData(index, index_min=-1, index_max=-1):
     if plot_streamlines and not pathObject.indexTxtExists(index):
                     eh.Error().noTxtFiles(index)
 
-    if (plot_volume or plot_slice) and index != 0:
-        datFilePath = pathObject.getFileFromIndex(index)[0]
-        datFile     = dp.Dat(datFilePath, arguments_dictionary, default_settings)
-            
-    else:
-        # Load the zero index for boundary assignments of the visualisation
-        datFilePath = pathObject.getFileFromIndex(0)[0]
-        datFile     = dp.Dat(datFilePath, arguments_dictionary, default_settings)
+    datFilePath = pathObject.getFileFromIndex(index)[0]
+    datFile     = dp.Dat(datFilePath, arguments_dictionary, default_settings) 
+        
+    if arguments_dictionary["visualise"]:
+        visualiseDat = vz.ThreeD(pathObject, datFile, arguments_dictionary, default_settings, index=index)
+        
+        # Pyvista does not allow a screenshot to be taken after the interactive window has been
+        # shown. So first camera settings should be saved (with off_screen = False) and 
+        # afterwards a screenshot will be taken when off_screen = True
+        if (screenshot is not None) and (not pathObject.JSONFileExists(screenshot)):
+            visualiseDat.createVisualisation(path_data) 
 
-    visualiseDat = vz.ThreeD(pathObject, datFile, arguments_dictionary, default_settings, index=index)
-    visualiseDat.createVisualisation(path) 
+        visualiseDat.createVisualisation(path_data) 
+
+    if arguments_dictionary["quantify"]:
+        # Calculate Prominence Mass
+        print("Quantifying variables")
+        quant_object                = qs.Quant(datFile, pathObject, arguments_dictionary, default_settings, path_data, index)
+        
+        if quantitative_scalars is not None:
+            for i in range(len(quantitative_scalars)):
+                qsc                                 = quantitative_scalars[i]
+                data_type                           = data_types[0]
+                if len(data_types) > 1: data_type   = data_types[i]
+
+                quant_object.calculate(scalar=qsc, data_type=data_type)
+
+        if rays is not None:
+            j           = 0
+            ray_start   = None
+            ray_end     = None
+            for i in range(len(rays)):
+                ray = rays[i]
+                
+                if not pathObject.JSONFileExists(ray): 
+                    ray_start   = rays_start[j]
+                    ray_end     = rays_end[j]
+                    j          += 1
+
+                quant_object.calculate(ray_name=ray, ray_start=ray_start, ray_end=ray_end)
+
+        #if index == index_max: vs1.Plot1D(path_data, pathObject, time_array_1D, variable_array_1D, "prominence", default_settings)
+
+    print("Processed index {0:04d}".format (index))
+    
 
 def animate():
     if os.path.isfile(animation_path): os.remove(animation_path)
@@ -117,6 +196,8 @@ def animate():
     cmd_ffmpeg.wait()
 
 if __name__=="__main__":
-    print()
-    print("Images will be saved in {0:s}".format(image_path))
+    if screenshot is not None:
+        print()
+        print("Images will be saved in {0:s}".format(image_path))
+        print()
     main()

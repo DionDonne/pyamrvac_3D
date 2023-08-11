@@ -7,9 +7,12 @@ import numpy as np
 class Order:
 
     # Initialise 
-    def __init__(self):
+    def __init__(self, dict_dft):
+        # Visualisation
+        self.visualise                  = False
         self.plot_volume                = False
         self.plot_streamlines           = False
+        self.plot_slice                 = False
         self.screenshot                 = None
         self.path                       = ""
         self.volume_scalar              = "density"
@@ -17,42 +20,54 @@ class Order:
         self.terminal_execution         = False
         self.plot_streamlines_pyvista   = False
         self.index                      = -1
-        self.amr_level                  = 1
+        self.amr_level                  = -1
         self.np                         = 1
-        self.slice                      = False
-
-        # streamline colour limits
-        self.sclim                      = None          
-        # volume colour limits
-        self.vclim                      = None          
+        self.slice_scalar               = "density"
+        self.dict_dft                   = dict_dft
+        self.sclim                      = None          # streamline colour limits
+        self.vclim                      = None          # volume colour limits
         # volume limits for clipping. Since a None object would not work here 
         # (see func dp.pointToCell()), give it a standard value.
         self.vlim                       = ["min", "max"]      
+        
+        # Quantification
+        self.quantify                   = False
+        self.data_type                  = None
+        self.quantitative_scalar        = None
+        self.ray                        = None
+        self.ray_start                  = None
+        self.ray_end                    = None
 
         argv = sys.argv[1:]
-        
+
         # If ran from the terminal
         if self.executedFromTerminal(argv): self.readCommand(argv)
 
         # If ran from the IDE (for debugging)
         else: 
-            # Debugging
-            plot_volume=False
-            plot_streamlines=True
-            screenshot=False
-            volume_scalar="density"
-            streamlines_scalar="density"
-            path = r"/volume2/scratch/diond/amrvac/tests/levitation_condensation_3D/data/default_lowres/"
-            #path = r"/Users/diond/numerical/amrvac/tests/levitation_condensation_3D/data/default_lowres"
-            index = "266"
-            sclim = "0.4:3."
-            vlim = "1.e-13:2.e-11"
-            vclim = "1.e-15:1.e-14"
-            np   = 1
+            # Debugging Visualisation
+            plot_volume         = True
+            plot_streamlines    = True
+            vsc                 = "Te"
+            ssc                 ="Te"
+            path                = r"~/numerical/amrvac/tests/levitation_condensation_3D/final/data/"
+            #path                = r"/Users/diond/numerical/amrvac/tests/levitation_condensation_3D/reference_noinflow/data"
+            index               = "400"
+            sclim               = "0.0:1.8"
+            vlim                = "0.:2.0"
+            vclim               = "0.:1.8"
+            np                  = 1
+            ss                  = "ky_blob_2"
+            amr_level           = 1
 
-            argv = ["python ", "-p", path, "--index", index, "--vsc", volume_scalar, "--vlim", vlim,
-                    "--vclim", vclim, "--ssc", streamlines_scalar, "--slice"]
+            # Debugging quantisation
+            dt  = 'dt'
+            qsc = 'mass'
+            ray = "jeffrey"
+            rs  = "[1., 1., 1.]"
+            re  = "[1., 1., 2.]"
 
+            argv = ["python ", "-p", path, '-v', '--index', index, '--slice_scalar', vsc]
             print(argv)
             self.readCommand(argv[1:])
 
@@ -69,42 +84,109 @@ class Order:
     def checkInput(self):
         user_path = fh.Path(self.path)
 
+        # Basics
+        if (not self.quantify) and (not self.visualise): eh.Error().quantifyOrVisualise()
+
         if user_path.is_file: eh.Error().pathNotDirectory()
 
         if self.validIndex(): self.reformatIndex()
 
-        if self.screenshot is not None: self.checkString("ss", self.screenshot)
+        if self.visualise:
+            if self.screenshot is not None: self.checkString("ss", self.screenshot)
 
-        if self.sclim is not None: self.sclim = self.reformatRanges(self.sclim, float, "sclim")
+            if (self.plot_slice and self.plot_volume) and (self.slice_scalar != self.volume_scalar):
+                eh.Error().ScalarSliceAndVolumeNotSame()
 
-        if self.vclim is not None: self.vclim = self.reformatRanges(self.vclim, float, "vclim")
+            if self.sclim is not None: self.sclim = self.reformatRanges(self.sclim, float, "sclim")
 
-        if self.vlim != ["min", "max"]: self.vlim = self.reformatRanges(self.vlim, float, "vlim")
+            if self.vclim is not None: self.vclim = self.reformatRanges(self.vclim, float, "vclim")
 
-        if self.amr_level < 1: eh.Error().AMRLevelNotInt()
+            if self.vlim != ["min", "max"]: self.vlim = self.reformatRanges(self.vlim, float, "vlim")
 
+            if (self.amr_level != -1) and (self.amr_level < 1): eh.Error().AMRLevelNotInt()
+
+        if self.quantify:
+
+            if self.quantitative_scalar is None and self.ray is None:
+                eh.Error().qscOrRay()
+
+            # Additional quantities
+            if self.quantitative_scalar is not None:
+                if self.data_type is None:
+                    eh.Error().noArgument("--dt")
+
+                dt_set_dft  = {"sl", "dt"}
+                dt_set_user = set(self.data_type)
+                if len(dt_set_user) == 0:
+                    eh.Error().noArgument("--dt")
+
+                if len(dt_set_user.union(dt_set_dft)) > 2:
+                    eh.Error().unknownDataType()
+
+                variables_list = self.quantitative_scalar
+                if (len(self.data_type) > 1) and (len(self.data_type) != len(self.quantitative_scalar)):
+                    eh.Error().mismatchArguments("--qsc", "--dt")
+        
+            # Rays
+            if self.ray is not None:
+                path_object = fh.Path(self.path)
+
+                # Check if ray has valid characters and count newly defined rays
+                n_unknown_rays            = 0
+                json_file_ray_format    = fh.json_file_ray_format
+                for ray in self.ray:
+                    self.checkString("--ray", ray)
+
+                    ray_json    = json_file_ray_format.format(ray)
+                    if not path_object.JSONFileExists(ray_json):
+                        n_unknown_rays += 1
+
+                # If ray does not exist, rs and re must be provided
+                if n_unknown_rays != 0:
+                    if self.ray_start is None or self.ray_end is None:
+                        eh.Error().rayCoordinatesUnknown(n_unknown_rays, 0, 0)
+
+                    # Reformat string into lists for rs and re
+                    ray_start   = []
+                    ray_end     = []
+                    for list_string in self.ray_start:
+                        list_python = self.reformatList(list_string, "--rs")
+                        ray_start.append(list_python)
+
+                    for list_string in self.ray_end:
+                        list_python = self.reformatList(list_string, "--re")
+                        ray_end.append(list_python)
+
+                    self.ray_start  = ray_start
+                    self.ray_end    = ray_end
+                    if (len(self.ray_start) != n_unknown_rays) or (len(self.ray_end) != n_unknown_rays):
+                        eh.Error().rayCoordinatesUnknown(n_unknown_rays, len(self.ray_start), len(self.ray_end))
+
+
+        # Multiple file processing
         if all(self.index != -1):
-            if self.plot_volume and not self.indexExists(self.index[0], "dat"): eh.Error().indexNotFound(self.index[0])
+            if (self.plot_volume or (self.data_type == "dt")) and not self.indexExists(self.index[0], "dat"): eh.Error().indexNotFound(self.index[0])
 
-            if self.plot_volume and not self.indexExists(self.index[1], "dat"): eh.Error().indexNotFound(self.index[1])
+            if (self.plot_volume or (self.data_type == "dt")) and not self.indexExists(self.index[1], "dat"): eh.Error().indexNotFound(self.index[1])
 
-            if self.plot_streamlines and not self.indexTextExists(self.index[0]):
+            if (self.plot_streamlines or (self.data_type == "sl")) and not self.indexTextExists(self.index[0]):
                 eh.Error().noTxtFiles(self.index[0])
 
-            if self.plot_streamlines and  not self.indexTextExists(self.index[1]): 
+            if (self.plot_streamlines or (self.data_type == "sl")) and  not self.indexTextExists(self.index[1]): 
                 eh.Error().noTxtFiles(self.index[1])
 
         # Can only process all files if screenshot is enabled
-        if (all(self.index == -1) or (self.index[0] < self.index[1])) and (self.screenshot is None): 
+        if (all(self.index == -1) or (self.index[0] < self.index[1])) and (self.screenshot is None) and self.visualise: 
             eh.Error().allFilesNoScreenshot()
 
 
     # Reads the command line from the terminal
     def readCommand(self, argv):
         try:
-            opts, args = getopt.getopt(argv, "hp:l:", ["help", "path=", "amr_level=", "ss=", "sl", 
+            opts, args = getopt.getopt(argv, "hp:l:qvd:", ["help", "path=", "amr_level=", "ss=", "sl", 
                                                        "vl", "vsc=", "ssc=", "index=", "sclim=",
-                                                       "vlim=", "vclim=", "np=", "slice"])
+                                                       "vlim=", "vclim=", "np=", "slice","slice_scalar=",
+                                                        "dt=", "qsc=", "ray=", "rs=", "re="])
 
         except getopt.GetoptError as err:
             print()
@@ -117,85 +199,141 @@ class Order:
             if o in ("-h", "--help"):
                 self.usage()
                 sys.exit()
+
             elif o in ("-p", "--path"):
-                self.path               = a
+                self.path                   = a
                 if a == "": eh.Error().argumentIsEmptyString("--path")
+            
+            # Visualisation
+            elif o == '-v': 
+                self.visualise              = True
+
             elif o == "--ss":
-                self.screenshot         = str(a)
+                self.screenshot             = str(a)
                 if a == "": eh.Error().argumentIsEmptyString("--ss")
+            
             elif o == "--sl":
-                self.plot_streamlines   = True
+                self.plot_streamlines       = True
+            
             elif o == "--vl":
-                self.plot_volume        = True
+                self.plot_volume            = True
+            
             elif o == "--vsc":
-                self.plot_volume        = True
-                self.volume_scalar      = a
+                self.plot_volume            = True
+                self.volume_scalar          = a
+            
             elif o == "--ssc":
-                self.plot_streamlines   = True
-                self.streamlines_scalar  = a
-                print(a)
+                self.plot_streamlines       = True
+                self.streamlines_scalar     = a
+            
             elif o == "--np":
                 try:
-                    self.np             = int(a)
+                    self.np                 = int(a)
                 except:
                     eh.Error().ArgumentNotInt("np")
+            
             elif o == "--index":
-                self.index              = str(a)
+                self.index                  = str(a)
+            
             elif o == "--sclim":
-                self.sclim              = str(a)
+                self.sclim                  = str(a)
+            
             elif o == "--vclim":
-                self.vclim              = str(a)
+                self.vclim                  = str(a)
+            
             elif o == "--vlim":
-                self.vlim               = str(a)
+                self.vlim                   = str(a)
+            
             elif o in ("-l", "--amr_level"):
                 try:
-                    self.amr_level      = int(a)
+                    self.amr_level          = int(a)
                 except:
                     eh.Error().ArgumentNotInt("--amr_level / -l")
+            
             elif o == "--slice":
-                self.slice              = True
+                self.plot_slice             = True
+            
+            elif o == "--slice_scalar":
+                self.plot_slice             = True
+                self.slice_scalar           = str(a)
+            
+            # Quantification
+            elif o == '-q': 
+                self.quantify               = True
+
+            elif o == "--qsc":
+                self.quantitative_scalar    = str(a).split()
+
+            elif o == "--dt":
+                self.data_type              = str(a).split()
+
+            elif o == "--ray":
+                self.ray                    = str(a).split()
+            
+            elif o == "--rs":
+                self.ray_start              = str(a).split()
+
+            elif o == "--re":
+                self.ray_end                = str(a).split()
+
             else:
                 assert False, "unhandled option"
 
         if (self.path == ""): 
             eh.Error().errorPathNotSupplied()
 
-    # Prints message to explain the usage
     def usage(self):
+        self.usage_visualisation()
+        self.usage_quantification()
         print()
-        print("The following command line is assumed:")
+        
+        # Notes
+        prefix = "Note: "
+        note1  = "The command line for visualisation and quantification can be merged into one line."
+
+        th.Text(note1, prefix=prefix)
+
+    # Prints message to explain the usage
+    def usage_visualisation(self):
         print()
-        print("python3 --np <int> -p <path> --ss <string> --sl --vl --vsc <variable> --ssc <variable> --index <int1>:<int2> --sclim <float1>:<float2> -l <int>")
+        print("The following command line is assumed for visualisation:")
+        print()
+        print("python3 main.py -v --np <int> -p <path> --ss <string> --sl --vl --vsc <variable> --ssc <variable> --index <int1>:<int2> --sclim <float1>:<float2> -l <int>")
         print()
 
         prefix0     = "                           -p / --path: "
-        prefix1     = "     (optional)       -l / --amr-level: "
-        prefix2     = "     (optional)                   --np: "
-        prefix3     = "     (optional)                   --ss: "
-        prefix4     = "     (optional)                   --sl: "
-        prefix5     = "     (optional)                   --vl: "
-        prefix6     = "     (optional)                  --vsc: "
-        prefix7     = "     (optional)                  --ssc: "
-        prefix8     = "     (optional)                 --vlim: "
-        prefix9     = "     (optional)                --vclim: "
-        prefix10    = "     (optional)                --sclim: "
-        prefix11    = "     (optional)                --index: "
-        prefix12    = "     (optional)                --slice: "
-
+        prefix1     = "                                    -v: "
+        prefix2     = "     (optional)       -l / --amr-level: "
+        prefix3     = "     (optional)                   --np: "
+        prefix4     = "     (optional)                   --ss: "
+        prefix5     = "     (optional)                   --sl: "
+        prefix6     = "     (optional)                   --vl: "
+        prefix7     = "     (optional)                  --vsc: "
+        prefix8     = "     (optional)                  --ssc: "
+        prefix9     = "     (optional)                 --vlim: "
+        prefix10    = "     (optional)                --vclim: "
+        prefix11    = "     (optional)                --sclim: "
+        prefix12    = "     (optional)                --index: "
+        prefix13    = "     (optional)                --slice: "
+        prefix14    = "     (optional)         --slice_scalar: "
+        prefix15    = "     (optional)            --amr_level: "
 
         message0    = "path of the directory."
-        message1    = "AMR level for regridding the volume data & plot. Default value is 1."
-        message2    = "number of processes/cores to use for parallelisation."
-        message3    = "if given, it disables the interactive window and captures a screenshot of the data. Press p in the interactive window to save camera settings.\n"
-        message4    = "if given, it enables the plotting of the streamlines."
-        message5    = "if given, it enables the plotting of the volume."
-        message6    = "if given, the volume plot is coloured according to the provided scalar. Default is set to 'density'."
-        message7    = "if given, the streamlines are coloured according to the provided scalar. Format is the same as for sclim."
-        message8    = "if given, the volume is plotted within the provided range of the scalar. Format is the same as for sclim."
-        message9    = "if given, the colours of the volume plot are limited to the provided range."
-        message10   = "if given, the colours of the streamlines are limited to the provided range."
-        message11   = "if given, files with the corresponding indices between <int1>  and <int2> are processed. If only one file needs to be processed, only provide one integer, e.g. --index <int1>.\n If this flag is not enabled, all files within the directory will be processed. Only works if the screenshot flag is enabled."
-        message12   = "if given, slice plot will be enabled."
+        message1    = "flag to enable the visualisation the data"
+        message2    = "AMR level for regridding the volume data & plot. Default value is 1."
+        message3    = "number of processes/cores to use for parallelisation."
+        message4    = "if given, it disables the interactive window and captures a screenshot of the data. Press p in the interactive window to save camera settings.\n"
+        message5    = "if given, it enables the plotting of the streamlines."
+        message6    = "if given, it enables the plotting of the volume."
+        message7    = "if given, the volume plot is coloured according to the provided scalar. Default is set to 'density'."
+        message8    = "if given, the streamlines are coloured according to the provided scalar. Format is the same as for sclim."
+        message9    = "if given, the volume is plotted within the provided range of the scalar. Format is the same as for sclim."
+        message10   = "if given, the colours of the volume plot are limited to the provided range."
+        message11   = "if given, the colours of the streamlines are limited to the provided range."
+        message12   = "if given, files with the corresponding indices between <int1>  and <int2> are processed. If only one file needs to be processed, only provide one integer, e.g. --index <int1>.\n If this flag is not enabled, all files within the directory will be processed. Only works if the screenshot flag is enabled."
+        message13   = "if given, slice plot will be enabled."
+        message14   = "if given, the slice is coloured according to the provided scalar. Ranges of the slice plot are determined by vlim or vclim."
+        message15   = "Transform data into a uniform grid with provided level. Requires an integer strictly greater than zero."
 
         th.Text(message0, prefix=prefix0)
         th.Text(message1, prefix=prefix1)
@@ -210,18 +348,58 @@ class Order:
         th.Text(message10, prefix=prefix10)
         th.Text(message11, prefix=prefix11)
         th.Text(message12, prefix=prefix12)
+        th.Text(message13, prefix=prefix13)
+        th.Text(message14, prefix=prefix14)
+        th.Text(message15, prefix=prefix15)
+
         print()
+
+    def usage_quantification(self):
+        print()
+        print("The following command line is assumed for quantification:")
+        print()
+        print("python3 main.py -q -p <path> --ray '<str1>' --rs '[<float1>,<float2>,<float3>]' --re '[<float1>,<float2>,<float3>]' --qsc '<variable1> <variable2>' --dt <str1> --index <int1>:<int2>")
+        print()
+
+        prefix0     = "                           -p / --path: "
+        prefix1     = "                                    -q: "
+        prefix2     = "                                 --ray: "
+        prefix3     = "                                  --rs: "
+        prefix4     = "                                  --re: "
+        prefix5     = "                                 --qsc: "
+        prefix6     = "                                  --dt: "
+        prefix7     = "     (optional)                --index: "
+
+        message0    = "path of the directory."
+        message1    = "flag to enable the quantification the data"
+        message2    = "name of the ray to use. If the ray is new, --rs and --re should be supplemented as well."
+        message3    = "start coordinates of the new ray(s). Multiple new rays should be provided with multiple lists with spaces between each list. Note the lack of spaces within a list."
+        message4    = "end coordinatese of the new ray(s). See --rs for formatting."
+        message5    = "user-defined scalars to quantify, e.g. mass. Multiple scalars can be examined by adding one entire string under apostrorphes and adding spaces between each scalar."
+        message6    = "the data type to use. It takes on the values 'sl' (streamline) or 'dt' (dat). If multiple scalars and a single data type are provided, data type applies to all scalars. If multiple data types need to be processed, then mulitple data types need to be provided in the same way as '--qsc' and '--tt'."
+        message7    = "if given, files with the corresponding indices between <int1>  and <int2> are processed. If only one file needs to be processed, only provide one integer, e.g. --index <int1>.\n If this flag is not enabled, all files within the directory will be processed."
+
+        th.Text(message0, prefix=prefix0)
+        th.Text(message1, prefix=prefix1)
+        th.Text(message2, prefix=prefix2)
+        th.Text(message3, prefix=prefix3)
+        th.Text(message4, prefix=prefix4)
+        th.Text(message5, prefix=prefix5)
+        th.Text(message6, prefix=prefix6)
+        th.Text(message7, prefix=prefix7)
 
     # Turns the user arguments into a dictionary
     def getUserArguments(self):
         dictionary = {}
 
+        # Visualisation
+        dictionary["visualise"]                 = self.visualise
         dictionary["plot_volume"]               = self.plot_volume  
         dictionary["plot_streamlines"]          = self.plot_streamlines
         dictionary["screenshot"]                = self.screenshot
         dictionary["path"]                      = self.path
         dictionary["volume_scalar"]             = self.volume_scalar
-        dictionary["streamlines_scalar"]         = self.streamlines_scalar
+        dictionary["streamlines_scalar"]        = self.streamlines_scalar
         dictionary["plot_streamlines_pyvista"]  = self.plot_streamlines_pyvista
         dictionary["index"]                     = self.index
         dictionary["sclim"]                     = self.sclim
@@ -229,7 +407,17 @@ class Order:
         dictionary["vclim"]                     = self.vclim
         dictionary["amr_level"]                 = self.amr_level
         dictionary["np"]                        = self.np
-        dictionary["slice"]                     = self.slice
+        dictionary["plot_slice"]                = self.plot_slice
+        dictionary["slice_scalar"]              = self.slice_scalar
+
+        # Quantification
+        dictionary["quantify"]                  = self.quantify
+        dictionary["data_type"]                 = self.data_type
+        dictionary["quantitative_scalar"]       = self.quantitative_scalar
+        dictionary["ray"]                       = self.ray
+        dictionary["ray_start"]                 = self.ray_start
+        dictionary["ray_end"]                   = self.ray_end
+
         return dictionary
         
     def validIndex(self):
@@ -267,6 +455,16 @@ class Order:
         except:
             self.index  = self.reformatRanges(self.index, int, "index")
 
+    def reformatList(self, list_string, argument):
+        list_python     = None
+
+        try:
+            list_python = eval(list_string)
+
+        except: 
+            eh.Error().wrongFormatList(argument)
+
+        return list_python
 
     # Splits the provided ranges into two distinct int or float
     # Arguments are
@@ -303,7 +501,6 @@ class Order:
         for character in prohibited_characters:
             if character in string:
                 eh.Error().prohibitedCharactersInString(option, string, prohibited_characters)
-
 
     def indexExists(self, index, fileType):
         file        = fh.Path(self.path)

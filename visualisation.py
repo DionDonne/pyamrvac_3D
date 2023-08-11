@@ -38,19 +38,23 @@ class ThreeD:
 
     # Create mesh for either the streamlines or the volume
     def createMesh(self):
-        print("Creating the mesh.")
-        if self.dict_arg["plot_volume"]:    
+        if self.dict_arg["plot_volume"]:  
+            print('Creating the volume mesh.')  
             cut_ad = self.dat.clipScalar(self.dat.ad, self.dict_arg["volume_scalar"], 
                                          *self.dict_arg["vlim"])
-            self.createUnstructuredMesh(cut_ad)
+            self.createUnstructuredMesh(cut_ad, "volume")
 
-        if self.dict_arg["plot_streamlines"]: self.createPolyDataMesh()
+        if self.dict_arg["plot_streamlines"]: 
+            print("Creating the streamline mesh.")
+            self.createPolyDataMesh()
 
-        if self.dict_arg["slice"]: self.createSlice()
+        if self.dict_arg["plot_slice"]: 
+            print("Creating the slices.")
+            self.createSlice()
 
 
     # Create a poly data mesh for streamlines based on their txt files
-    def createPolyDataMesh(self, return_mesh=False):
+    def createPolyDataMesh(self, overwrite_mesh=True):
         slData                          = sl.Streamlines(self.pathObject, self.index)
         vertices, lines, data_dict_sl   = slData.retrieveStreamLines()
         
@@ -58,15 +62,19 @@ class ThreeD:
         slData.addCustomVariables(data_dict_sl)
 
         mesh_sl      = pv.PolyData(vertices, lines=lines)
-        data_dict_sl = data_dict_sl
 
-        if return_mesh: return [mesh_sl, data_dict_sl]
-        else: 
+        if overwrite_mesh: 
             self.mesh_sl        = mesh_sl
             self.data_dict_sl   = data_dict_sl
 
+        return [mesh_sl, data_dict_sl]
+
     # Create an unstrucured mesh for volume based on the dat file
-    def createUnstructuredMesh(self, ad, return_mesh=False):
+    # Arguments are
+    # -- ad (object): the ad data of the dat file
+    # -- rendering_type (str): whether 'volume' or 'slice' is processed
+    # -- overwrite_mesh (bool): save the mesh as a class object 
+    def createUnstructuredMesh(self, ad, rendering_type, overwrite_mesh=True):
         # Define pyvista mesh object
         corners, cell_references = self.dat.pointToCellData(ad)
 
@@ -77,15 +85,19 @@ class ThreeD:
             celltypes[:]        = pv.CellType.HEXAHEDRON
             mesh                = pv.UnstructuredGrid(cell_references, celltypes, corners)
             
+            scalar              = ""
+            if rendering_type == "volume": scalar = self.dict_arg["volume_scalar"]
+            elif rendering_type == "slice": scalar = self.dict_arg["slice_scalar"]
 
-            volume_scalar       = self.dict_arg["volume_scalar"]
-            mesh[volume_scalar] = np.array(ad[volume_scalar])
+            mesh[scalar] = np.array(ad[scalar])
 
-            if return_mesh: return mesh
-            else: self.mesh_vl  = mesh
+            if overwrite_mesh: 
+                if rendering_type == "volume": self.mesh_vl  = mesh
+
+            return mesh
 
     # Create a uniform mesh for volume based on the dat file
-    def createUniformMesh(self, level_amrvac=1, return_mesh=False):
+    def createUniformMesh(self, level_amrvac=1, overwrite_mesh=True):
         variable                    = self.dict_arg["volume_scalar"]
         regriddedData               = self.dat.regridData(level_amrvac, variable)
         dx, dy, dz                  = self.dat.calcDifferenialsAtLevelOne() * 2**((level_amrvac - 1))
@@ -96,26 +108,31 @@ class ThreeD:
         mesh.dimensions             = regriddedData[variable].shape
         mesh.point_data[variable]   = regriddedData[variable].flatten()
 
-        if return_mesh: return mesh
-        else: self.mesh_vl          = mesh
+        if overwrite_mesh: self.mesh_vl = mesh
+
+        return mesh
 
     # Create slice object(s) of the data from default settings
-    def createSlice(self, return_mesh=False):
-        print("Creating slices.")
+    def createSlice(self):
+        if not self.sliceOriginInDomain(): eh.Error().sliceOriginNotInDomain()
+
         slices = []
-        mesh = self.createUnstructuredMesh(self.dat.ad, return_mesh=True)
-        
+
         for i in range(self.dict_dft["n_slices"]):
-            plane       = self.dict_dft["slice_coordinate_plane"][i]
-            coordinates = np.array(self.dict_dft["slice_origin"][i])
+            slice_bounds    = self.dat.calcSliceBounds(i)
+            cut_ad          = self.dat.clipLocation(*slice_bounds)
+            mesh            = self.createUnstructuredMesh(cut_ad, "slice", overwrite_mesh=False) 
+            plane           = np.array(self.dict_dft["slice_coordinate_plane"][i]) * float(self.dat.ds.length_unit)
+            coordinates     = np.array(self.dict_dft["slice_origin"][i])
 
             if self.dict_dft["slice_offset"]: coordinates += 0.001
             
             slice = mesh.slice(normal=plane, origin=coordinates)
             slices.append(slice)
 
-        if return_mesh: return slices
-        else: self.slices = slices
+        self.slices = slices
+
+
 
     # Add scalar fields to mesh
     # Arguments are:
@@ -170,24 +187,28 @@ class ThreeD:
         fileName            = self.pathObject.getFileNameNoExt(self.index)
 
         # off_screen to save screenshots without opening plotter.show()
-        plotter         = None
-        window_width    = self.dict_dft["window_width"]
-        window_height   = self.dict_dft["window_height"]
-        if (screenshot is None) or not self.cameraSettingsExist(outputDir, screenshot):
-            plotter = pv.Plotter(off_screen=False, window_size=[window_width, window_height])
+        plotter = None
+        if (screenshot is None) or (not self.cameraSettingsExist(screenshot)):
+            window_width    = self.dict_dft["window_width_interactive"]
+            window_height   = self.dict_dft["window_height_interactive"]
+            plotter = pv.Plotter(off_screen = False, window_size=[window_width, window_height])
         else:
-            plotter = pv.Plotter(off_screen=True, window_size=[window_width, window_height]) 
+            window_width    = self.dict_dft["window_width_screenshot"]
+            window_height   = self.dict_dft["window_height_screenshot"]
+            plotter = pv.Plotter(off_screen = True,  window_size=[window_width, window_height])
 
 
         # Create slices if present
-        if self.dict_arg["slice"]:
+        if self.dict_arg["plot_slice"]:
             try:
-                # Since slice and volume render the same object, they share the same settings.
-                # Because the slice- and volume colorbars share the same title, the slice colorbar
-                # will be overwritten as the volume plot will be called last
-                slice_bar_dict = dict(title="Volume: " + volume_scalar, 
+                title = ""
+                if self.dict_arg["plot_volume"]: title = "Volume & Slice"
+                else: title = "Slice"
+
+                slice_bar_dict = dict(title="{0:s}: {1:s}".format(title, self.dict_arg["slice_scalar"]), 
                                     interactive=self.dict_dft["colorbar_volume_interactive"], 
                                     vertical=self.dict_dft["colorbar_vertical"],
+                                    font_family=self.dict_dft["colorbar_font"],
                                     title_font_size=self.dict_dft["colorbar_title_font_size"],
                                     label_font_size=self.dict_dft["colorbar_title_font_size"],
                                     outline=self.dict_dft["colorbar_outline"], 
@@ -208,26 +229,37 @@ class ThreeD:
                                      cmap=self.dict_dft["cmap_volume"],
                                      scalar_bar_args=slice_bar_dict,
                                      show_scalar_bar=True,
+                                     opacity=self.dict_dft["opacity_slice"],
                                      lighting=self.dict_dft["lighting_slice"])
 
                     if self.dict_dft["wireframe_slice"]: 
                         plotter.add_mesh(slice,
-                            style="wireframe")
+                            style="wireframe",
+                            show_scalar_bar=False,
+			    color="red")
 
             except ValueError:
-                eh.Error().SliceNoPoints(self.dict_dft["slice_origin"][0])
+
+                    eh.Error().SliceNoPoints(self.dict_dft["slice_origin"][0])
 
             except:
                 eh.Error().errorNotHandled()
 
         # Plot the volume 
         if (self.dict_arg["plot_volume"]) and (self.mesh_vl is not None):
+
+            show_scalar_bar = self.dict_dft["colorbar_volume"]
+            
+            # If slice is activated, scalar bar is already present
+            if self.dict_arg["plot_slice"]: show_scalar_bar = False
+            
             volume_bar_dict = dict(title="Volume: " + volume_scalar, 
                                     interactive=self.dict_dft["colorbar_volume_interactive"], 
                                     vertical=self.dict_dft["colorbar_vertical"],
                                     title_font_size=self.dict_dft["colorbar_title_font_size"],
                                     label_font_size=self.dict_dft["colorbar_title_font_size"],
                                     outline=self.dict_dft["colorbar_outline"], 
+                                    font_family=self.dict_dft["colorbar_font"],
                                     fmt=self.dict_dft["colorbar_volume_label_format"], 
                                     width=self.dict_dft["colorbar_width"],
                                     height=self.dict_dft["colorbar_height"],
@@ -242,12 +274,13 @@ class ThreeD:
                 cmap=self.dict_dft["cmap_volume"],
                 opacity=self.dict_dft["opacity_volume"],
                 scalar_bar_args = volume_bar_dict,
-                show_scalar_bar=self.dict_dft["colorbar_volume"],
+                show_scalar_bar=show_scalar_bar,
                 lighting=self.dict_dft["lighting_volume"])
 
             if self.dict_dft["wireframe_vl"]:
                 plotter.add_mesh(self.mesh_vl,
-                style="wireframe")
+                style="wireframe",
+                show_scalar_bar=False)
 
         # Plot the streamlines saved in a txt file
         if (self.dict_arg["plot_streamlines"]) and (self.mesh_sl is not None):
@@ -262,6 +295,7 @@ class ThreeD:
                                         title_font_size=self.dict_dft["colorbar_title_font_size"],
                                         label_font_size=self.dict_dft["colorbar_title_font_size"],
                                         outline=self.dict_dft["colorbar_outline"], 
+                                        font_family=self.dict_dft["colorbar_font"],
                                         fmt=self.dict_dft["colorbar_streamlines_label_format"], 
                                         width=self.dict_dft["colorbar_width"],
                                         height=self.dict_dft["colorbar_height"],
@@ -286,59 +320,83 @@ class ThreeD:
 
         if self.dict_dft["show_grid"]:
             plotter.show_bounds(bounds=bounds.flatten(), font_size=20, 
-                                xlabel="x [Mm]", ylabel="y [Mm]", zlabel="z [Mm]", font_family="times")
+                                xlabel="x [Mm]", ylabel="y [Mm]", zlabel="z [Mm]", font_family=self.dict_dft["colorbar_font"])
                                 
+        if self.dict_dft["show_time"]:
+            dft_format      = self.dict_dft["textbox_format"]
+            factor          = eval(self.dict_dft["time_factor"])
+            time            = float(self.dat.ds.current_time) * float(self.dat.ds.time_unit)
+            time_nml        = time / factor
+            text            = dft_format.format(time_nml)
+
+            plotter.add_text(text,  
+                            position=self.dict_dft['textbox_position'],
+                            font=self.dict_dft["textbox_font"],
+                            font_size=self.dict_dft["textbox_font_size"],
+                            color=self.dict_dft['textbox_color'])
+
         plotter.set_background('black')
-        self.save_camera_settings(plotter, outputDir, screenshot)
+        self.save_camera_settings(plotter, screenshot)
         
 
-        if (screenshot is not None) and not self.cameraSettingsExist(outputDir, screenshot):
-            th.Text("No camera settings detected to make a screenshot. Press p in the plot window to save camera settings.")
-            plotter.show()
+        if screenshot is None: plotter.show()
 
-        elif (screenshot is not None): 
-            self.readCameraMatrix(plotter, outputDir, screenshot)
+        else:
+            if not self.cameraSettingsExist(screenshot):
+                th.Text("No camera settings detected to make a screenshot. Press p in the plot window to save camera settings.")
+                plotter.show()
 
-            pngPath         = self.pathObject.createPNGDir(outputDir)
-            outputFilePath  = os.path.join(pngPath, fileName + ".png")
-            plotter.screenshot(outputFilePath, window_size=[window_width, window_height])
-            plotter.close()
+            else: 
+                self.readCameraMatrix(plotter, screenshot)
+                pngPath         = self.pathObject.createDir(outputDir, "png", screenshot, 3)
+                outputFilePath  = os.path.join(pngPath, fileName + ".png")
+                plotter.screenshot(outputFilePath, window_size=[window_width, window_height])
 
-        else: plotter.show()
+
+                pdfPath         = self.pathObject.createDir(outputDir, "pdf", screenshot, 3)
+                outputFilePath  = os.path.join(pdfPath, fileName + ".pdf")
+                plotter.save_graphic(outputFilePath)
+                plotter.close()
+
 
     # Press p to save camera settings
-    def save_camera_settings(self, plotter, outputDir, camera_settings_name):
+    def save_camera_settings(self, plotter, camera_settings_name):
         def my_cpos_callback():
             cameraMatrix    = {"position"  : plotter.camera.position,
                             "focus"     : plotter.camera.focal_point,
                             "direction" : plotter.camera.up}
-            self.pathObject.outputJSON(cameraMatrix, outputDir, camera_settings_name)
+            self.pathObject.outputJSON(cameraMatrix, camera_settings_name)
 
         plotter.add_key_event("p", my_cpos_callback)
 
     # Read camera settings from JSON file
-    def readCameraMatrix(self, plotter, output_dir, camera_settings_name):
-        json_file_name  = camera_settings_name + ".json"
+    def readCameraMatrix(self, plotter, camera_settings_name):
+        output_dir      = os.getcwd()
         output_dir      = os.path.expanduser(output_dir)
+
+        json_file_name  = camera_settings_name + ".json"
         inputDirJSON    = os.path.join(output_dir, "json")
         inputFileJSON   = os.path.join(inputDirJSON, json_file_name)
 
-        with open(inputFileJSON, 'r') as openfile:
+        if self.cameraSettingsExist(camera_settings_name):
+            with open(inputFileJSON, 'r') as openfile:
 
-            # Reading from json file
-            cameraMatrix = json.load(openfile)
+                # Reading from json file
+                cameraMatrix = json.load(openfile)
 
-            position    = np.asarray(cameraMatrix["position"], dtype=float)
-            focus       = np.asarray(cameraMatrix["focus"],dtype=float)
-            direction   = np.asarray(cameraMatrix["direction"],dtype=float)
+                position    = np.asarray(cameraMatrix["position"], dtype=float)
+                focus       = np.asarray(cameraMatrix["focus"],dtype=float)
+                direction   = np.asarray(cameraMatrix["direction"],dtype=float)
 
-            plotter.camera_position = [position, focus, direction]
-     
+                plotter.camera_position = [position, focus, direction]
+        
+        else: print("Camera settings not detected. Using default camera settings.")
 
     # Checks if camera settings exist
-    def cameraSettingsExist(self, output_dir, camera_settings_name):
+    def cameraSettingsExist(self, camera_settings_name):
         if camera_settings_name is None: return False
         else:
+            output_dir    = os.getcwd()
             json_file     = camera_settings_name + ".json" 
             inputDirJSON  = os.path.join(output_dir, "json")
             inputFileJSON = os.path.join(inputDirJSON, json_file)
@@ -379,3 +437,40 @@ class ThreeD:
             lighting=False,
             scalar_bar_args = vec_bar_dict)
             #p.remove_scalar_bar("bvec")        
+
+    def sliceOriginInDomain(self):
+        inDomain    = True
+        seeds       = self.dict_dft["slice_origin"]
+        xmin        = self.dict_dft["xmin"]
+        xmax        = self.dict_dft["xmax"]
+        ymin        = self.dict_dft["ymin"]
+        ymax        = self.dict_dft["ymax"]
+        zmin        = self.dict_dft["zmin"]
+        zmax        = self.dict_dft["zmax"]
+        bounds_dft  = np.array([xmin, xmax, ymin, ymax, zmin, zmax])
+        bounds_grid = self.dat.getBoundariesCuttedGrid() / float(self.dat.ds.length_unit)
+
+        for k in range(3):
+            bounds_min = bounds_dft[2*k]
+            bounds_max = bounds_dft[2*k + 1] 
+
+            if bounds_min == "min": bounds_dft[2*k]     = bounds_grid[k, 0]
+            if bounds_max == "max": bounds_dft[2*k + 1] = bounds_grid[k, 1]
+        
+        bounds_dft = bounds_dft.astype(float)
+        for i in range(len(seeds)):
+            seed_i = seeds[i]
+
+            for j in range(3):
+                bounds_min = bounds_dft[2*j]
+                bounds_max = bounds_dft[2*j + 1]
+
+                if seed_i[j] <= bounds_min: 
+                    inDomain = False
+                    break
+
+                if seed_i[j] >= bounds_max:
+                    inDomain = False
+                    break
+
+        return inDomain

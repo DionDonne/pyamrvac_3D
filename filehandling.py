@@ -2,6 +2,9 @@ import os
 import numpy as np
 import json
 import errorhandling as eh
+import texthandling as th
+
+json_file_ray_format = 'ray_{0:s}'
 
 class Path:
     # Arguments are:
@@ -79,6 +82,8 @@ class Path:
         else:
             txtFiles = [x for x in array if self.isTxtFile(x)]
             
+        txtFiles.sort()
+        
         return txtFiles
 
     # Check if file is eligible for data processing
@@ -140,30 +145,60 @@ class Path:
 
         return np.array(appropriateFiles)
 
-    # Creates a png directory if it doesn't exist already
-    def createPNGDir(self, path):
-        path        = os.path.expanduser(path)
-        pngDirPath  = os.path.join(path, "png")
+    # Creates a png, pdf or txt directory with a subdirectory if it doesn't exist already
+    def createDir(self, path, filetype, sub_directory, dimension):
+        path            = os.path.expanduser(path)
 
-        if not os.path.isdir(pngDirPath):
-            os.mkdir(pngDirPath)
+        dir_path = ""
+        file_extension = ""
+        if filetype.lower() == "png": 
+            file_extension = "png"
 
-        return pngDirPath
+        elif filetype.lower() == "pdf":
+            file_extension = "pdf"
+
+        elif filetype.lower() == 'txt':
+            file_extension = "txt"
+
+
+        dir_path = os.path.join(path, "{0:s}/{1:d}D".format(file_extension, dimension))
+        sub_dir_path    = os.path.join(dir_path, sub_directory)
+
+        if not os.path.isdir(dir_path):
+            os.makedirs(dir_path)
+
+        if not os.path.isdir(sub_dir_path):
+            os.mkdir(sub_dir_path)
+
+        return sub_dir_path
 
      # Output JSON file
-    def outputJSON(self, cameraMatrix, outputDir, camera_settings_name):
-        fileName       = camera_settings_name + ".json"
-        outputDir      = os.path.expanduser(outputDir)
-        outputDirJSON  = os.path.join(outputDir, "json")
-        outputFileJSON = os.path.join(outputDirJSON, fileName)
+    def writeJSONFile(self, dictionary, file_name):
+        output_dir          = os.getcwd()
+        output_dir          = os.path.expanduser(output_dir)
+ 
+        file_name           = file_name + ".json"
+        output_dir_JSON     = os.path.join(output_dir, "json")
+        output_file_JSON    = os.path.join(output_dir_JSON, file_name)
 
-        print("Saving camera settings in following path: ", outputFileJSON)
+        if os.path.isfile(output_file_JSON): os.remove(output_file_JSON)
+        if not os.path.isdir(output_dir_JSON): os.mkdir(output_dir_JSON)
 
-        if os.path.isfile(outputFileJSON): os.remove(outputFileJSON)
-        if not os.path.isdir(outputDirJSON): os.mkdir(outputDirJSON)
+        json_object = json.dumps(dictionary, indent=4)
+        with open(output_file_JSON, "w") as outfile: outfile.write(json_object)
 
-        json_object = json.dumps(cameraMatrix, indent=4)
-        with open(outputFileJSON, "w") as outfile: outfile.write(json_object)
+    # Check if JSON file exists
+    def JSONFileExists(self, file_name):
+        if file_name is None: return False
+
+        else:
+            output_dir    = os.getcwd()
+            json_file     = file_name + ".json" 
+            inputDirJSON  = os.path.join(output_dir, "json")
+            inputFileJSON = os.path.join(inputDirJSON, json_file)
+            inputFileJSON = os.path.expanduser(inputFileJSON)
+            return os.path.isfile(inputFileJSON)
+
 
     def indexExists(self, index, fileType):
         exists      = False

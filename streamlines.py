@@ -9,94 +9,104 @@ class Streamlines:
         self.pathObject = pathObject
         self.index      = index
 
-    # Retrieves the field lines from a text file. This function should be adjusted by the user
-    # depending on the format of their text file(s)
-    # Returns:
-    # -- tuple (1x2): 
-    # ---- tuple[0]: vertices (array): array with points of each streamlines
-    # ---- tuple[1]: lines (array): array that connects the necessary points
-    def retrieveStreamLines(self):
+    def loadStreamlineData(self):
         files    = self.pathObject.getFileFromIndex(self.index)
         txtFiles = self.pathObject.getTxtFiles(files)
 
-        file1, file2 = txtFiles
-        summaryFile = None
-        streamlinesFile = None
-        if "summary" in file1:
-            summaryFile = np.loadtxt(file1, skiprows=1)
-            streamlinesFile = np.loadtxt(file2, skiprows=1)
-
-        else:
-            summaryFile = np.loadtxt(file2, skiprows=1)
-            streamlinesFile = np.loadtxt(file1, skiprows=1)
-        
+        streamlines_file_path, summary_file_path = txtFiles
+        summary_file = np.loadtxt(summary_file_path, skiprows=1)
+        streamlines_file = np.loadtxt(streamlines_file_path, skiprows=1)
         data_header = None
-        with open(file1, "r") as f:
+
+        with open(streamlines_file_path, "r") as f:
             data_header = f.readline()
             data_header = np.array(data_header.split())
 
-        def streamlineToPolyData(data, summary, data_header, x_range=None, y_range=None,
+        return [streamlines_file, summary_file, data_header]
+
+    # Retrieves the field lines from a text file. This function should be adjusted by the user
+    # depending on the format of their text file(s)
+    # Returns:
+    # -- tuple (1x3): 
+    # ---- tuple[0]: vertices (array): array with points of each streamlines
+    # ---- tuple[1]: lines (array): array that connects the necessary points
+    # ---- tuple[2]: data_dct (dict): dictionary that contains the data along the lines
+    def retrieveStreamLines(self):
+        streamlines_file, summary_file, data_header = self.loadStreamlineData()        
+
+        return self.streamlineToPolyData(streamlines_file, summary_file, data_header, 
+                                    x_range=x_range_seeds, y_range=y_range_seeds, 
+                                    z_range=z_range_seeds)
+
+
+    def streamlineToPolyData(self, data, summary, data_header, x_range=None, y_range=None,
                                  z_range=None):
-            # Summary indices is used to define the pointer_data variable
-            n_points_array, summary_indices  = findSeeds(data, summary, x_range, y_range, z_range)
-            n_all_points                                        = int(np.sum(n_points_array))
-            # One line is one forward and one backward tracing
+        # Summary indices is used to define the pointer_data variable
+        n_points_array, summary_indices  = self.findSeeds(data, summary, x_range, y_range, z_range)
+        n_all_points                     = int(np.sum(n_points_array))
+        # One line is one forward and one backward tracing
 
-            vertices            = np.zeros((n_all_points, 3))
-            lines               = []
-            
-            # Initialise dictionary
-            data_dict       = {}
-            variables       = data_header[5:]
-            for variable in variables:
-                data_dict[variable]   = []
+        vertices            = np.zeros((n_all_points, 3))
+        lines               = []
+        
+        # Initialise dictionary
+        data_dict       = {}
+        variables       = data_header[5:]
+        for variable in variables:
+            data_dict[variable]   = []
 
-            pointer_data = 0
-            pointer_vertices = 0
-            for i in range(len(summary_indices)):
-                n_points        = n_points_array[i]
-                summary_index   = summary_indices[i]
+        pointer_data = 0
+        pointer_vertices = 0
+        for i in range(len(summary_indices)):
+            n_points        = n_points_array[i]
+            summary_index   = summary_indices[i]
 
-                pointer_data = int(np.sum(summary[0:summary_index, 1]))
-
-
-                vertices[pointer_vertices : pointer_vertices + n_points, :] = data[pointer_data : pointer_data + n_points, 2:5]
-
-                line    = np.arange(pointer_vertices - 1, pointer_vertices + n_points, dtype=int)
-                line[0] = n_points
-                lines += list(line)
-
-                for l, variable in enumerate(variables):
-                    data_dict[variable] += list(data[pointer_data : pointer_data + n_points, 5 + l])
-
-                pointer_vertices += n_points
-            
-            # Turn list in data_dict into arrays
-            for variable in variables:
-                data_dict[variable] = np.array(data_dict[variable])
-
-            return [vertices, lines, data_dict]
-
-        # Find seeds of each streamine based on the coordinates
-        def findSeeds(data, summary, x_range, y_range, z_range):
-            all_seeds           = [np.sum(summary[0:i, 1]) for i in range(len(summary))]
-            all_seeds           = np.array(all_seeds, dtype=int)
-            n_points            = []
-            seeds_summary_indices     = []
+            pointer_data = int(np.sum(summary[0:summary_index, 1]))
 
 
-            x_min, x_max = 0., 0.
-            y_min, y_max = 0., 0.
+            vertices[pointer_vertices : pointer_vertices + n_points, :] = data[pointer_data : pointer_data + n_points, 2:5]
 
-            if x_range is not None: x_min, x_max = x_range
-            if y_range is not None: y_min, y_max = y_range
-            if z_range is not None: z_min, z_max = z_range
+            line    = np.arange(pointer_vertices - 1, pointer_vertices + n_points, dtype=int)
+            line[0] = n_points
+            lines += list(line)
 
-            for j in range(len(all_seeds)):
-                streamline_index = all_seeds[j]
-                x_seed = data[streamline_index, 2]
-                y_seed = data[streamline_index, 3]
-                z_seed = data[streamline_index, 4]
+            for l, variable in enumerate(variables):
+                data_dict[variable] += list(data[pointer_data : pointer_data + n_points, 5 + l])
+
+            pointer_vertices += n_points
+        
+        # Turn list in data_dict into arrays
+        for variable in variables:
+            data_dict[variable] = np.array(data_dict[variable])
+
+        return [vertices, lines, data_dict]
+
+    # Find seeds of each streamline based on whether their coordinates lie within a user-defined range. Streamlines with seedpoints
+    # outside these ranges or if these lines contain zero points, remove their reference.
+    def findSeeds(self, data, summary, x_range=None, y_range=None, z_range=None):
+        # Gives the indices of all seeds in the 'data'-array
+        all_seeds               = [np.sum(summary[0:i, 1]) for i in range(len(summary))]
+        all_seeds               = np.array(all_seeds, dtype=int)
+        n_points_list           = []
+        seeds_summary_indices   = []
+
+
+        x_min, x_max = 0., 0.
+        y_min, y_max = 0., 0.
+        z_min, z_max = 0., 0.
+
+        if x_range is not None: x_min, x_max = x_range
+        if y_range is not None: y_min, y_max = y_range
+        if z_range is not None: z_min, z_max = z_range
+
+        for j in range(len(all_seeds)):
+            streamline_index = all_seeds[j]
+
+            # If the last line has zero points, the streamline_index-variable will result in an out-of-bounds error in "data"
+            if streamline_index < len(data):
+                x_seed      = data[streamline_index, 2]
+                y_seed      = data[streamline_index, 3]
+                z_seed      = data[streamline_index, 4]
 
                 if x_range is not None:
                     if (x_seed <= x_min) or (x_max <= x_seed): continue 
@@ -107,14 +117,34 @@ class Streamlines:
                 if z_range is not None:
                     if (z_seed <= z_min) or (z_max <= z_seed): continue
 
-                n_points.append(summary[j, 1])
+                n_points_list.append(summary[j, 1])
                 seeds_summary_indices.append(j)
 
-            return [np.array(n_points, dtype=int), np.array(seeds_summary_indices, dtype=int)]
+        return [np.array(n_points_list, dtype=int), np.array(seeds_summary_indices, dtype=int)]
 
-        return streamlineToPolyData(streamlinesFile, summaryFile, data_header, 
-                                    x_range=x_range_seeds, y_range=y_range_seeds, 
-                                    z_range=z_range_seeds)
+
+    # Find the starting indices of each line's data in the 'data_dict' dictionary (or the indices of the seedpoints)
+    def dissectDataDict(self, x_range=None, y_range=None, z_range=None):
+        streamlines_file, summary_file, data_header = self.loadStreamlineData()
+        n_points_array, data_indices                = self.findSeeds(streamlines_file, summary_file, x_range, y_range, z_range)
+
+        n_lines                                     = len(data_indices)
+        data_seeds_indices                          = [np.sum(summary_file[0:i, 1]) for i in range(n_lines)]
+
+        return np.array(data_seeds_indices, dtype=int)
+
+    # Find the starting indices of each line in the 'lines' array (the indices of a line's total number of points)
+    def dissectLinesArray(self, x_range=None, y_range=None, z_range=None):
+        data_seeds_indices                          = self.dissectDataDict()
+
+        n_lines                                     = len(data_seeds_indices)
+        correction_term                             = np.arange(1, n_lines, dtype=int)
+        lines_npoints_indices                       = np.zeros(n_lines, dtype=int)
+        lines_npoints_indices[1:]                   = data_seeds_indices[1:] + correction_term
+
+        return lines_npoints_indices
+
+
 
     # Add custom variable in streamlines, will extend to volume plot later
     def addCustomVariables(self, data_dict):
@@ -130,7 +160,7 @@ class Streamlines:
         data_dict["lorentz"] = lorentz
 
     def addNetHeat(self, data_dict):
-        netHeat = data_dict["H"] - data_dict["Lambda"]
+        netHeat = data_dict["H"] - data_dict["density"]**2 * data_dict["Lambda"]
         data_dict["net_heat"] = netHeat
 
     def addBeta(self, data_dict):
