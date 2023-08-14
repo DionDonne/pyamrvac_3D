@@ -361,7 +361,8 @@ class ThreeD:
                     pdfPath         = self.pathObject.createDir(outputDir, "pdf", screenshot, 3)
                     outputFilePath  = os.path.join(pdfPath, fileName + ".pdf")
                     plotter.save_graphic(outputFilePath)
-                    plotter.close()
+                    
+                plotter.close()
 
 
     # Press p to save camera settings
