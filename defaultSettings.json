@@ -21,8 +21,8 @@
     "textbox_format": "Time (min): {0:5.1f}",
     "time_factor":"60.0",
 
-    "cmap_volume": "nipy_spectral",
-    "cmap_streamlines": "viridis",
+    "cmap_volume": "inferno",
+    "cmap_streamlines": "coolwarm",
 
     "n_slices": 2,
     "slice_coordinate_plane": [[1.0, 0.0, 0.0], [0.0, 0.0, 1.0]],
@@ -40,7 +40,7 @@
 
     "show_grid": "False",
     "wireframe_vl": "False",
-    "wireframe_slice": "True",
+    "wireframe_slice": "False",
     "wireframe_color": "white",
 
     "colorbar_volume": "True",
@@ -56,12 +56,12 @@
     "colorbar_label_font_size": 50,
     "colorbar_vertical": "False",
     "colorbar_outline": "False",
-    "colorbar_volume_label_format": "%.1e",
-    "colorbar_streamlines_label_format": "%.1f",
+    "colorbar_volume_label_format": "%.2f",
+    "colorbar_streamlines_label_format": "%.2f",
     "colorbar_font": "times",
     "colorbar_width": 0.25,
     "colorbar_height": 0.05,
-    "colorbar_n_labels": 4,
+    "colorbar_n_labels": 5,
 
     "window_width_screenshot": 3840,
     "window_height_screenshot": 2400,
