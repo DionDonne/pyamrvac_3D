@@ -160,7 +160,7 @@ class Streamlines:
         data_dict["lorentz"] = lorentz
 
     def addNetHeat(self, data_dict):
-        netHeat = data_dict["H"] - data_dict["density"]**2 * data_dict["Lambda"]
+        netHeat = data_dict["H"] - data_dict["rho"]**2 * data_dict["Lambda"]
         data_dict["net_heat"] = netHeat
 
     def addBeta(self, data_dict):
