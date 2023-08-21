@@ -40,7 +40,7 @@
 
     "show_grid": "False",
     "wireframe_vl": "False",
-    "wireframe_slice": "False",
+    "wireframe_slice": "True",
     "wireframe_color": "white",
 
     "colorbar_volume": "True",
