@@ -50,9 +50,9 @@ class Order:
             plot_streamlines    = True
             vsc                 = "Te"
             ssc                 ="Te"
-            #path                = r"~/numerical/amrvac/tests/levitation_condensation_3D/final/data/"
-            path                = r"/Users/diond/numerical/amrvac/tests/levitation_condensation_3D/model_candidate2/data"
-            index               = "0"
+            path                = r"/run/media/diond/EHD/amrvac/tests/levitation_condensation_3D/final_better_refinement/data"
+            #path                = r"/Users/diond/numerical/amrvac/tests/levitation_condensation_3D/model_candidate2/data"
+            index               = "1:10"
             sclim               = "0.0:1.8"
             vlim                = "0.:2.0"
             vclim               = "0.:1.8"
@@ -62,12 +62,12 @@ class Order:
 
             # Debugging quantisation
             dt  = 'dt'
-            qsc = 'mass'
+            qsc = 'mass mass_rate'
             ray = "jeffrey"
             rs  = "[1., 1., 1.]"
             re  = "[1., 1., 2.]"
 
-            argv = ["python ", "-p", path, '-v', '--vsc', vsc, "--vlim", vlim, "--index", index]
+            argv = ["python ", "-p", path, '-q', '--qsc', qsc, "--dt", dt, '--index', index]
             print(argv)
             self.readCommand(argv[1:])
 
@@ -179,6 +179,8 @@ class Order:
         if (all(self.index == -1) or (self.index[0] < self.index[1])) and (self.screenshot is None) and self.visualise: 
             eh.Error().allFilesNoScreenshot()
 
+        # If index == -1, then index 0 has to be present
+        if (all(self.index == -1)) and (not self.indexExists(0, 'dat')) and (not self.indexExists(0, "txt")): eh.Error().processAllFilesNoZero()
 
     # Reads the command line from the terminal
     def readCommand(self, argv):
@@ -330,7 +332,7 @@ class Order:
         message9    = "if given, the volume is plotted within the provided range of the scalar. Format is the same as for sclim."
         message10   = "if given, the colours of the volume plot are limited to the provided range."
         message11   = "if given, the colours of the streamlines are limited to the provided range."
-        message12   = "if given, files with the corresponding indices between <int1>  and <int2> are processed. If only one file needs to be processed, only provide one integer, e.g. --index <int1>.\n If this flag is not enabled, all files within the directory will be processed. Only works if the screenshot flag is enabled."
+        message12   = "if given, files with the corresponding indices between <int1>  and <int2> are processed. If only one file needs to be processed, only provide one integer, e.g. --index <int1>.\n If this flag is not enabled, all files within the directory starting with index 0 to N will be processed. Only works if the screenshot flag is enabled."
         message13   = "if given, slice plot will be enabled."
         message14   = "if given, the slice is coloured according to the provided scalar. Ranges of the slice plot are determined by vlim or vclim."
         message15   = "Transform data into a uniform grid with provided level. Requires an integer strictly greater than zero."

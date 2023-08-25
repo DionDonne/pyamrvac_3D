@@ -48,7 +48,7 @@ class Error:
         sys.exit()
 
     def indexNotFound(self, index):
-        th.Text("Error: file dat{0:04d}.dat is not found".format(index))
+        th.Text("Error: file with index {0:04d} is not found".format(index))
         sys.exit()
 
     def noTxtFiles(self, index):
@@ -156,4 +156,8 @@ class Error:
         
     def wrongFormatList(self, argument):
         th.Text("Error: Wrong list format is provided for {0:s}. The format should be [<float1>,<float2>,<float3>,...]. Note the lack of spaces between the elements.")
+        sys.exit()
+
+    def processAllFilesNoZero(self):
+        th.Text("Error: Cannot process all files if file with index 0000 is not present. This can be resolved by specificying a custom range via '--index <int1>:<int2>'. Activate the command line with '-h' for the help message.")
         sys.exit()

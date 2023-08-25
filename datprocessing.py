@@ -173,9 +173,9 @@ class Dat:
 
         level = level_amrvac - 1
 
-        regriddedData  = ds.covering_grid(level, 
-                                          left_edge=ds.domain_left_edge, 
-                                          dims=ds.domain_dimensions * ds.refine_by**level)
+        dimensions = self.getDimensions()
+        
+        regriddedData  = ds.r[::2**level*dimensions[0]*1j, ::2**level* dimensions[1]*1j, ::2**level*dimensions[2]*1j]
 
         return regriddedData
 
@@ -597,6 +597,32 @@ class Dat:
         slice_bounds_max[direction_index] = slice_cut_max
 
         return [slice_bounds_min, slice_bounds_max]
+
+
+    # Returns an array providing the slice array
+    # Arguments:
+    # -- plane (str): 'x', 'y' or 'z'
+    # -- c0 (float) : the constant coordinate of the plane in code units
+    def getSliceArray(self, plane, c0, dimension, tolerance=0.01):
+        slice_data  = None
+
+        # We create an offset to stay in the bounds of the grid
+        dx       = np.min(self.calcSmallestDifferential()) / float(self.ds.length_unit)
+        c0_new   = np.sign(c0) * (np.abs(c0) - tolerance * dx)
+
+        if dimension == 2:
+            level       = self.getMaxAMRLevel() - 1
+            nx, ny, nz  = self.getDimensions()
+
+            if plane.lower() == 'x':    slice_data = self.ds.r[c0_new, ::2**level*ny*1j, ::2**level*nz*1j]
+            elif plane.lower() == 'y':  slice_data = self.ds.r[::2**level*nx*1j, c0_new, ::2**level*nz*1j]
+            else:                       slice_data = self.ds.r[::2**level*nx*1j, ::2**level*ny*1j, c0_new]
+        else:
+            if plane.lower() == 'x':    slice_data = self.ds.r[c0_new, :, :]
+            elif plane.lower() == 'y':  slice_data = self.ds.r[:, c0_new, :]
+            else:                       slice_data = self.ds.r[:, :, c0_new]
+
+        return slice_data
 
     # Examines when the cutted volume passes through each block. Used when converting data to cell data
     # Arguments are:

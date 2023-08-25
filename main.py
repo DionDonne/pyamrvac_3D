@@ -153,8 +153,6 @@ def processData(index, index_min=-1, index_max=-1):
         visualiseDat.createVisualisation(path_data) 
 
     if arguments_dictionary["quantify"]:
-        # Calculate Prominence Mass
-        print("Quantifying variables")
         quant_object                = qs.Quant(datFile, pathObject, arguments_dictionary, default_settings, path_data, index)
         
         if quantitative_scalars is not None:
@@ -163,6 +161,7 @@ def processData(index, index_min=-1, index_max=-1):
                 data_type                           = data_types[0]
                 if len(data_types) > 1: data_type   = data_types[i]
 
+                print("Quantifying the {0:s}".format(qsc))
                 quant_object.calculate(scalar=qsc, data_type=data_type)
 
         if rays is not None:
@@ -177,6 +176,7 @@ def processData(index, index_min=-1, index_max=-1):
                     ray_end     = rays_end[j]
                     j          += 1
 
+                print("Quantifying ray {0:s}".format(ray))
                 quant_object.calculate(ray_name=ray, ray_start=ray_start, ray_end=ray_end)
 
         #if index == index_max: vs1.Plot1D(path_data, pathObject, time_array_1D, variable_array_1D, "prominence", default_settings)

@@ -24,9 +24,9 @@
     "cmap_volume": "inferno",
     "cmap_streamlines": "coolwarm",
 
-    "n_slices": 2,
-    "slice_coordinate_plane": [[1.0, 0.0, 0.0], [0.0, 0.0, 1.0]],
-    "slice_origin": [[0.0, 1.0, 0.0],[0.0, 1.0, 0.0]],
+    "n_slices": 1,
+    "slice_coordinate_plane": [[0.0, 1.0, 0.0], [0.0, 0.0, 1.0]],
+    "slice_origin": [[0.0, 0.01, 0.0],[0.0, 1.0, 0.0]],
     "slice_offset": "True",
 
     "tube_radius": 0.05,
@@ -40,7 +40,7 @@
 
     "show_grid": "False",
     "wireframe_vl": "False",
-    "wireframe_slice": "True",
+    "wireframe_slice": "False",
     "wireframe_color": "white",
 
     "colorbar_volume": "True",

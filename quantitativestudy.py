@@ -46,10 +46,15 @@ class Quant:
         if scalar is not None:
             if data_type == 'dt':
                 if scalar == 'mass':
-                    data = self.calcProminenceMass()
+                    data = self.calcMass()
                     file_name, folder_name, header  = self.fileDetails(scalar=scalar, data_type=data_type)
                     write_mode  = "a"
-                
+
+                elif scalar == 'mass_rate':
+                    data = self.calcMassRates()
+                    file_name , folder_name, header = self.fileDetails(scalar=scalar, data_type=data_type)
+                    write_mode = 'a'
+
                 self.writeData(file_name, folder_name, data, dimension, header, write_mode)
 
             elif data_type == 'sl':
@@ -86,24 +91,93 @@ class Quant:
 
         if scalar is not None:
             if scalar == "mass":
-                header              = np.array(["time [s]", "mass [g]"], dtype=str)
+                header              = np.array(["time [s]", "prominence [g]", "simulation [g]"], dtype=str)
+                file_name           = file_name_format_scalar.format(data_type, scalar)
+                folder_name         = data_folder_scalar
+
+            elif scalar == 'mass_rate':
+                header              = np.array(["time [s]", "xmin_inflow [g/s]", "xmin_outflow [g/s]",
+                                                            "xmax_inflow [g/s]", "xmax_outflow [g/s]",
+                                                            "ymin_inflow [g/s]", "ymin_outflow [g/s]",
+                                                            "ymax_inflow [g/s]", "ymax_outflow [g/s]",
+                                                            "zmin_inflow [g/s]", "zmin_outflow [g/s]",
+                                                            "zmax_inflow [g/s]", "zmax_outflow [g/s]"])
                 file_name           = file_name_format_scalar.format(data_type, scalar)
                 folder_name         = data_folder_scalar
 
         return [file_name, folder_name, header]
 
 
-    def calcProminenceMass(self):
-        cut_ad = self.dat.clipScalar(self.dat.ad, self.dict_dft["pm_variable"], 
+    def calcMass(self):
+        unit_volume     = float(self.dat.ds.length_unit)**3
+
+        # Prominence mass
+        cut_ad_prom     = self.dat.clipScalar(self.dat.ad, self.dict_dft["pm_variable"], 
                                          *self.dict_dft["pm_lim"],self.dict_arg["amr_level"])
-        volume  = cut_ad["cell_volume"]
-        density = cut_ad["density"]
-        mass    = np.sum(density * volume)
+        volume_prom     = cut_ad_prom["cell_volume"]
+        density_prom    = cut_ad_prom["rho"]
+        dm_prom_array   = np.array(density_prom * volume_prom) * self.dat.getUnitFactor("rho") * unit_volume
+        mass_prom       = np.sum(dm_prom_array) 
 
-        time    = self.dat.ds.current_time * cut_ad.ds.time_unit
+        # Entire simulation
+        cut_ad_sim      = self.dat.ad
+        density_sim     = cut_ad_sim["rho"]
+        volume_sim      = cut_ad_sim["cell_volume"]
+        dm_sim_array    = np.array(density_sim * volume_sim) * self.dat.getUnitFactor("rho") * unit_volume
 
-        data        = np.zeros(shape=(1,2))
-        data[0, :]  = np.array([time, mass])
+        mass_sim        = np.sum(dm_sim_array)
+
+        time    = self.dat.getTime()
+
+        data        = np.zeros(shape=(1,3))
+        data[0, :]  = np.array([time, mass_prom, mass_sim])
+        
+        return data
+
+
+    def calcMassRates(self):
+        data        = np.zeros(shape=(1,13))
+        coordinates = ["x", "y", "z"]
+        bounds      = self.dat.getBoundariesGrid() / float(self.dat.ds.length_unit)
+        unit_area   = float(self.dat.ds.length_unit)**2
+
+        data[0, 0]     = self.dat.getTime()
+        for i, coordinate in enumerate(coordinates):
+
+            # Use correct coordinates to calculate surface element of each plane
+            area_elements = ["dx", "dy", "dz"]
+            popped_dx     = 'd{0:s}'.format(coordinate)
+            area_elements.remove(popped_dx)
+            dx1, dx2      = area_elements
+
+            for j, bound in enumerate(bounds[i]):
+                slice_data  = self.dat.getSliceArray(coordinate, bound, 1, tolerance=0.01)
+
+                variable_v_perp = "m{0:d}".format(i + 1)
+                density         = slice_data["rho"] 
+                v_perp          = slice_data[variable_v_perp] 
+                area            = slice_data[dx1] * slice_data[dx2]
+
+                mass_rate       = np.array(density * v_perp * area, dtype=float) * self.dat.getUnitFactor("rho") * self.dat.getUnitFactor("m2") * unit_area
+
+                mask_v2_inflow  = None
+                mask_v2_outflow = None
+
+                # Min boundary
+                if j % 2 == 0: 
+                    mask_v2_inflow  = v_perp > 0.0e0
+                    mask_v2_outflow = v_perp < 0.0e0
+                
+                # Max boundary
+                else: 
+                    mask_v2_inflow    = v_perp < 0.0e0
+                    mask_v2_outflow   = v_perp > 0.0e0
+
+                mass_rate_replenish = +np.abs(np.sum(mass_rate[mask_v2_inflow]))
+                mass_rate_drained   = -np.abs(np.sum(mass_rate[mask_v2_outflow]))
+
+
+                data[0, (4*i) + 2*j + 1:(4*i) + 2*j + 3]  = np.array([mass_rate_replenish, mass_rate_drained])
         
         return data
     
@@ -122,11 +196,6 @@ class Quant:
             data[:, i] = ray_obj[variable] * self.dat.getUnitFactor(variable)
         
         return data
-
-
-    def energyBalanceEvolution(self, data_name = "energy_evolution_{0:04d}"):
-        pass
-
 
     def writeData(self, data_name, data_folder, data, dimension, header, write_mode):
         self.path_object.createDir(self.output_dir, "txt", data_folder, dimension)
@@ -204,3 +273,6 @@ class Quant:
                 ray_end      = np.asarray(ray["ray_end"],dtype=float)
 
         return [ray_start, ray_end]
+
+    def kronecker_delta(i, j):
+        return np.equal(i, j).astype(int)
