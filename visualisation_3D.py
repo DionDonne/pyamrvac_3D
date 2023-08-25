@@ -40,7 +40,7 @@ class ThreeD:
     def createMesh(self):
         if self.dict_arg["plot_volume"]:  
             print('Creating the volume mesh.')  
-            cut_ad = self.dat.clipScalar(self.dat.ad, self.dict_arg["volume_scalar"], 
+            cut_ad = self.dat.clipScalar(self.dat.cut_ad, self.dict_arg["volume_scalar"], 
                                          *self.dict_arg["vlim"], self.dict_arg["amr_level"])
             self.createUnstructuredMesh(cut_ad, "volume")
 

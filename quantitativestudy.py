@@ -112,15 +112,18 @@ class Quant:
         unit_volume     = float(self.dat.ds.length_unit)**3
 
         # Prominence mass
-        cut_ad_prom     = self.dat.clipScalar(self.dat.ad, self.dict_dft["pm_variable"], 
+        mass_prom       = 0.0e0
+        cut_ad_prom     = self.dat.clipScalar(self.dat.full_ad, self.dict_dft["pm_variable"], 
                                          *self.dict_dft["pm_lim"],self.dict_arg["amr_level"])
-        volume_prom     = cut_ad_prom["cell_volume"]
-        density_prom    = cut_ad_prom["rho"]
-        dm_prom_array   = np.array(density_prom * volume_prom) * self.dat.getUnitFactor("rho") * unit_volume
-        mass_prom       = np.sum(dm_prom_array) 
+        
+        if len(cut_ad_prom["x"]) != 0:
+            volume_prom     = cut_ad_prom["cell_volume"]
+            density_prom    = cut_ad_prom["rho"]
+            dm_prom_array   = np.array(density_prom * volume_prom) * self.dat.getUnitFactor("rho") * unit_volume
+            mass_prom       = np.sum(dm_prom_array) 
 
         # Entire simulation
-        cut_ad_sim      = self.dat.ad
+        cut_ad_sim      = self.dat.full_ad
         density_sim     = cut_ad_sim["rho"]
         volume_sim      = cut_ad_sim["cell_volume"]
         dm_sim_array    = np.array(density_sim * volume_sim) * self.dat.getUnitFactor("rho") * unit_volume

@@ -13,7 +13,8 @@ class Dat:
     def __init__(self, path, dict_arguments, default_settings, enable_units=True, unit_list=[]):
         self.path           = path
         self.ds             = None
-        self.ad             = None
+        self.full_ad        = None
+        self.cut_ad         = None
         self.enable_units   = enable_units
         self.unit_list      = unit_list
         self.dict_arg       = dict_arguments
@@ -66,7 +67,7 @@ class Dat:
             for field in field_list:
                 ad[field] = regridded_data[field].flatten("F")
 
-        self.ad      = ad   
+        self.full_ad      = ad   
 
         return [ds, ad]
 
@@ -91,18 +92,18 @@ class Dat:
 
     # Prints the physical units
     def printUnits(self):
-        print("Unit density        :{0:16.5e}".format(self.ad.ds.density_unit))
-        print("Unit length         :{0:16.5e}".format(self.ad.ds.length_unit))
-        print("Unit magnetic field :{0:16.5e}".format(self.ad.ds.magnetic_unit))
-        print("Unit mass           :{0:16.5e}".format(self.ad.ds.mass_unit))
-        print("Unit pressure       :{0:16.5e}".format(self.ad.ds.pressure_unit))
-        print("Unit temperature    :{0:16.5e}".format(self.ad.ds.temperature_unit))
-        print("Unit time           :{0:16.5e}".format(self.ad.ds.time_unit))
-        print("Unit velocity       :{0:16.5e}".format(self.ad.ds.velocity_unit))
+        print("Unit density        :{0:16.5e}".format(self.full_ad.ds.density_unit))
+        print("Unit length         :{0:16.5e}".format(self.full_ad.ds.length_unit))
+        print("Unit magnetic field :{0:16.5e}".format(self.full_ad.ds.magnetic_unit))
+        print("Unit mass           :{0:16.5e}".format(self.full_ad.ds.mass_unit))
+        print("Unit pressure       :{0:16.5e}".format(self.full_ad.ds.pressure_unit))
+        print("Unit temperature    :{0:16.5e}".format(self.full_ad.ds.temperature_unit))
+        print("Unit time           :{0:16.5e}".format(self.full_ad.ds.time_unit))
+        print("Unit velocity       :{0:16.5e}".format(self.full_ad.ds.velocity_unit))
 
     # Print all the field units of the .dat file
     def printAllFieldUnits(self):
-        for un in dir(self.ad.ds):
+        for un in dir(self.full_ad.ds):
             if "_unit" in un: 
                 print("{0:10s}".format(un))
 
@@ -113,19 +114,19 @@ class Dat:
         for i, variable in enumerate(variables):
             unit = None
             if variable == "rho":
-                unit = str(self.ad.ds.density_unit.units)
+                unit = str(self.full_ad.ds.density_unit.units)
 
             elif variable in ("b1", "b2", "b3"):
-                unit = str(self.ad.ds.magnetic_unit.units)
+                unit = str(self.full_ad.ds.magnetic_unit.units)
 
             elif variable in ("m1", "m2", "m3"):
-                unit = str(self.ad.ds.velocity_unit.units)
+                unit = str(self.full_ad.ds.velocity_unit.units)
 
             elif variable == "e":
-                unit = str(self.ad.ds.pressure_unit.units)
+                unit = str(self.full_ad.ds.pressure_unit.units)
 
             elif variable in ("x", "y", "z"):
-                unit = str(self.ad.ds.length_unit.units)
+                unit = str(self.full_ad.ds.length_unit.units)
 
             else:
                 unit = "code"
@@ -137,10 +138,10 @@ class Dat:
     def getUnitFactor(self, variable):
         factor = 1.e0
 
-        if variable == "rho": factor = float(self.ad.ds.density_unit)
-        elif variable in ("b1", "b2", "b3"): factor = float(self.ad.ds.magnetic_unit)
-        elif variable in ("m1", "m2", "m3"): factor = float(self.ad.ds.velocity_unit)
-        elif variable == "e": factor = float(self.ad.ds.pressure_unit)
+        if variable == "rho": factor = float(self.full_ad.ds.density_unit)
+        elif variable in ("b1", "b2", "b3"): factor = float(self.full_ad.ds.magnetic_unit)
+        elif variable in ("m1", "m2", "m3"): factor = float(self.full_ad.ds.velocity_unit)
+        elif variable == "e": factor = float(self.full_ad.ds.pressure_unit)
         
         return factor
 
@@ -471,7 +472,7 @@ class Dat:
         xmin, ymin, zmin    = bounds1 
         xmax, ymax, zmax    = bounds2 
 
-        cut_ad = self.ad
+        cut_ad = self.full_ad
         if ad is not None: cut_ad = ad
 
         # Unstructured Grid
@@ -515,7 +516,7 @@ class Dat:
 
             cut_ad = self.clipUniformGrid(cut_ad, mask)
 
-        if permanent: self.ad = cut_ad
+        self.cut_ad = cut_ad
 
         return cut_ad
 

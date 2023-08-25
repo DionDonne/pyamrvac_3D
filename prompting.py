@@ -52,7 +52,7 @@ class Order:
             ssc                 ="Te"
             path                = r"/run/media/diond/EHD/amrvac/tests/levitation_condensation_3D/final_better_refinement/data"
             #path                = r"/Users/diond/numerical/amrvac/tests/levitation_condensation_3D/model_candidate2/data"
-            index               = "1:10"
+            index               = "0"
             sclim               = "0.0:1.8"
             vlim                = "0.:2.0"
             vclim               = "0.:1.8"
@@ -67,7 +67,7 @@ class Order:
             rs  = "[1., 1., 1.]"
             re  = "[1., 1., 2.]"
 
-            argv = ["python ", "-p", path, '-q', '--qsc', qsc, "--dt", dt, '--index', index]
+            argv = ["python ", "-p", path, '-v', '--slice_scalar', vsc, "--dt", dt, '--index', index]
             print(argv)
             self.readCommand(argv[1:])
 
