@@ -52,7 +52,7 @@ class Order:
             ssc                 ="Te"
             path                = r"/run/media/diond/EHD/amrvac/tests/levitation_condensation_3D/final_better_refinement/data"
             #path                = r"/Users/diond/numerical/amrvac/tests/levitation_condensation_3D/model_candidate2/data"
-            index               = "0"
+            index               = "1"
             sclim               = "0.0:1.8"
             vlim                = "0.:2.0"
             vclim               = "0.:1.8"
@@ -62,7 +62,7 @@ class Order:
 
             # Debugging quantisation
             dt  = 'dt'
-            qsc = 'mass'
+            qsc = 'mass_rate'
             ray = "jeffrey"
             rs  = "[1., 1., 1.]"
             re  = "[1., 1., 2.]"

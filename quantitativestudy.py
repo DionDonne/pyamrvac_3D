@@ -117,15 +117,15 @@ class Quant:
                                          *self.dict_dft["pm_lim"],self.dict_arg["amr_level"])
         
         if len(cut_ad_prom["x"]) != 0:
-            volume_prom         = np.array(cut_ad_prom["cell_volume"], dtype=float)
-            rho_prom            = np.array(cut_ad_prom["rho"] * self.dat.getUnitFactor("rho"), dtype=float)
-            mass_prom           = self.trapezoidal(volume_prom, rho_prom)
+            volume_prom         = cut_ad_prom["cell_volume"]
+            rho_prom            = cut_ad_prom["rho"] 
+            mass_prom           = self.trapezoidal(volume_prom, rho_prom) * self.dat.getUnitFactor("rho") * unit_volume
 
         # Entire simulation
         cut_ad_sim          = self.dat.full_ad
-        rho_sim             = np.array(cut_ad_sim["rho"] * self.dat.getUnitFactor("rho"), dtype=float)
-        volume_sim          = np.array(cut_ad_sim["cell_volume"], dtype=float)
-        mass_sim            = self.trapezoidal(volume_sim, rho_sim)
+        rho_sim             = cut_ad_sim["rho"] 
+        volume_sim          = cut_ad_sim["cell_volume"]
+        mass_sim            = self.trapezoidal(volume_sim, rho_sim) * self.dat.getUnitFactor("rho") * unit_volume
 
 
         time    = self.dat.getTime()
@@ -166,9 +166,9 @@ class Quant:
                     rho = (np.array(slice_data["rho"]) + self.rhoGhostCells(-dy)) / 2.e0
 
                 # Trapezoidal
-                integrand       = np.array(rho * v_perp, dtype=float)
-                mass_rate_code  = self.trapezoidal(np.array(area), integrand, return_array = True)
-                mass_rate       = mass_rate_code * self.dat.getUnitFactor("rho") * self.dat.getUnitFactor("m2") 
+                integrand       = rho * v_perp
+                mass_rate_code  = self.trapezoidal(area, integrand, return_array = True)
+                mass_rate       = mass_rate_code * self.dat.getUnitFactor("rho") * self.dat.getUnitFactor("m2") * unit_area
 
                 mask_v2_inflow  = None
                 mask_v2_outflow = None
