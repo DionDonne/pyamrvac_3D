@@ -62,12 +62,12 @@ class Order:
 
             # Debugging quantisation
             dt  = 'dt'
-            qsc = 'mass mass_rate'
+            qsc = 'mass'
             ray = "jeffrey"
             rs  = "[1., 1., 1.]"
             re  = "[1., 1., 2.]"
 
-            argv = ["python ", "-p", path, '-v', '--slice_scalar', vsc, "--dt", dt, '--index', index]
+            argv = ["python ", "-p", path, '-q', '--qsc', qsc, "--dt", dt, '--index', index]
             print(argv)
             self.readCommand(argv[1:])
 

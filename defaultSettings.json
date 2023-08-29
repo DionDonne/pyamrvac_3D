@@ -24,7 +24,7 @@
     "cmap_volume": "inferno",
     "cmap_streamlines": "coolwarm",
 
-    "n_slices": 2,
+    "n_slices": 1,
     "slice_coordinate_plane": [[0.0, 1.0, 0.0], [0.0, 0.0, 1.0]],
     "slice_origin": [[0.0, 0.01, 0.0],[0.0, 1.0, 0.0]],
     "slice_offset": "True",
@@ -56,7 +56,7 @@
     "colorbar_label_font_size": 50,
     "colorbar_vertical": "False",
     "colorbar_outline": "False",
-    "colorbar_volume_label_format": "%.2f",
+    "colorbar_volume_label_format": "%.3f",
     "colorbar_streamlines_label_format": "%.2f",
     "colorbar_font": "times",
     "colorbar_width": 0.25,

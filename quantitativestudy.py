@@ -109,26 +109,24 @@ class Quant:
 
 
     def calcMass(self):
-        unit_volume     = float(self.dat.ds.length_unit)**3
+        unit_volume             = float(self.dat.ds.length_unit)**3
 
         # Prominence mass
-        mass_prom       = 0.0e0
-        cut_ad_prom     = self.dat.clipScalar(self.dat.full_ad, self.dict_dft["pm_variable"], 
+        mass_prom               = 0.0e0
+        cut_ad_prom             = self.dat.clipScalar(self.dat.full_ad, self.dict_dft["pm_variable"], 
                                          *self.dict_dft["pm_lim"],self.dict_arg["amr_level"])
         
         if len(cut_ad_prom["x"]) != 0:
-            volume_prom     = cut_ad_prom["cell_volume"]
-            density_prom    = cut_ad_prom["rho"]
-            dm_prom_array   = np.array(density_prom * volume_prom) * self.dat.getUnitFactor("rho") * unit_volume
-            mass_prom       = np.sum(dm_prom_array) 
+            volume_prom         = np.array(cut_ad_prom["cell_volume"], dtype=float)
+            rho_prom            = np.array(cut_ad_prom["rho"] * self.dat.getUnitFactor("rho"), dtype=float)
+            mass_prom           = self.trapezoidal(volume_prom, rho_prom)
 
         # Entire simulation
-        cut_ad_sim      = self.dat.full_ad
-        density_sim     = cut_ad_sim["rho"]
-        volume_sim      = cut_ad_sim["cell_volume"]
-        dm_sim_array    = np.array(density_sim * volume_sim) * self.dat.getUnitFactor("rho") * unit_volume
+        cut_ad_sim          = self.dat.full_ad
+        rho_sim             = np.array(cut_ad_sim["rho"] * self.dat.getUnitFactor("rho"), dtype=float)
+        volume_sim          = np.array(cut_ad_sim["cell_volume"], dtype=float)
+        mass_sim            = self.trapezoidal(volume_sim, rho_sim)
 
-        mass_sim        = np.sum(dm_sim_array)
 
         time    = self.dat.getTime()
 
@@ -141,8 +139,9 @@ class Quant:
     def calcMassRates(self):
         data        = np.zeros(shape=(1,13))
         coordinates = ["x", "y", "z"]
-        bounds      = self.dat.getBoundariesGrid() / float(self.dat.ds.length_unit)
-        unit_area   = float(self.dat.ds.length_unit)**2
+        unit_length = float(self.dat.ds.length_unit)
+        bounds      = self.dat.getBoundariesGrid() / unit_length
+        unit_area   = unit_length**2
 
         data[0, 0]     = self.dat.getTime()
         for i, coordinate in enumerate(coordinates):
@@ -155,19 +154,27 @@ class Quant:
 
             for j, bound in enumerate(bounds[i]):
                 slice_data  = self.dat.getSliceArray(coordinate, bound, 1, tolerance=0.01)
-
+                
                 variable_v_perp = "m{0:d}".format(i + 1)
-                density         = slice_data["rho"] 
-                v_perp          = slice_data[variable_v_perp] 
+                rho             = slice_data["rho"] 
+                v_perp          = slice_data[variable_v_perp] / 2.e0     # Factor 2 comes from interpolation with ghost cells (v=0 for ghostcells)
                 area            = slice_data[dx1] * slice_data[dx2]
 
-                mass_rate       = np.array(density * v_perp * area, dtype=float) * self.dat.getUnitFactor("rho") * self.dat.getUnitFactor("m2") * unit_area
+                # Interpolate values at boundaries using ghostcell values
+                if i == 1 and j == 0 :
+                    dy  = np.array(slice_data["dy"] / unit_length)
+                    rho = (np.array(slice_data["rho"]) + self.rhoGhostCells(-dy)) / 2.e0
+
+                # Trapezoidal
+                integrand       = np.array(rho * v_perp, dtype=float)
+                mass_rate_code  = self.trapezoidal(np.array(area), integrand, return_array = True)
+                mass_rate       = mass_rate_code * self.dat.getUnitFactor("rho") * self.dat.getUnitFactor("m2") 
 
                 mask_v2_inflow  = None
                 mask_v2_outflow = None
 
                 # Min boundary
-                if j % 2 == 0: 
+                if j == 0: 
                     mask_v2_inflow  = v_perp > 0.0e0
                     mask_v2_outflow = v_perp < 0.0e0
                 
@@ -184,6 +191,10 @@ class Quant:
         
         return data
     
+    def rhoGhostCells(self, y):
+        Ls = 49.491966515384966
+        return np.exp(-y / Ls)
+
     def calcRay(self, r0, r1):
         ray_obj     = self.dat.ds.ray(r0, r1)
         variables   = self.dat.getAllFields()
@@ -279,3 +290,14 @@ class Quant:
 
     def kronecker_delta(i, j):
         return np.equal(i, j).astype(int)
+
+    def trapezoidal(self, x, y, return_array = False):
+        integral = None
+
+        y[0]    /= 2.e0
+        y[-1]   /= 2.e0
+ 
+        if return_array: integral = y * x
+        else: integral = np.sum(y * x)
+
+        return integral
