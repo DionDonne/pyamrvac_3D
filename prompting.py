@@ -37,6 +37,7 @@ class Order:
         self.ray                        = None
         self.ray_start                  = None
         self.ray_end                    = None
+        self.write_mode                 = None
 
         argv = sys.argv[1:]
 
@@ -66,8 +67,9 @@ class Order:
             ray = "jeffrey"
             rs  = "[1., 1., 1.]"
             re  = "[1., 1., 2.]"
+            wm  = 'a'
 
-            argv = ["python ", "-p", path, '-q', '--qsc', qsc, "--dt", dt, '--index', index]
+            argv = ["python ", "-p", path, '-q', '--qsc', qsc, "--dt", dt, '--index', index, "--wm", wm]
             print(argv)
             self.readCommand(argv[1:])
 
@@ -127,6 +129,11 @@ class Order:
                 if (len(self.data_type) > 1) and (len(self.data_type) != len(self.quantitative_scalar)):
                     eh.Error().mismatchArguments("--qsc", "--dt")
         
+                if self.write_mode is not None:
+                    write_modes = set(("a", "w"))
+                    write_modes_user = set(self.write_mode)
+                    if len(write_modes.union(write_modes_user)) > 2: eh.Error().unknownWriteMode()
+
             # Rays
             if self.ray is not None:
                 path_object = fh.Path(self.path)
@@ -188,7 +195,7 @@ class Order:
             opts, args = getopt.getopt(argv, "hp:l:qvd:", ["help", "path=", "amr_level=", "ss=", "sl", 
                                                        "vl", "vsc=", "ssc=", "index=", "sclim=",
                                                        "vlim=", "vclim=", "np=", "slice","slice_scalar=",
-                                                        "dt=", "qsc=", "ray=", "rs=", "re="])
+                                                        "dt=", "qsc=", "ray=", "rs=", "re=", "wm="])
 
         except getopt.GetoptError as err:
             print()
@@ -277,6 +284,9 @@ class Order:
 
             elif o == "--re":
                 self.ray_end                = str(a).split()
+
+            elif o == "--wm":
+                self.write_mode             = str(a)
 
             else:
                 assert False, "unhandled option"
@@ -371,6 +381,7 @@ class Order:
         prefix5     = "                                 --qsc: "
         prefix6     = "                                  --dt: "
         prefix7     = "     (optional)                --index: "
+        prefix8     = "     (optional)                   --wm: "
 
         message0    = "path of the directory."
         message1    = "flag to enable the quantification the data"
@@ -380,6 +391,7 @@ class Order:
         message5    = "user-defined scalars to quantify, e.g. mass. Multiple scalars can be examined by adding one entire string under apostrorphes and adding spaces between each scalar."
         message6    = "the data type to use. It takes on the values 'sl' (streamline) or 'dt' (dat). If multiple scalars and a single data type are provided, data type applies to all scalars. If multiple data types need to be processed, then mulitple data types need to be provided in the same way as '--qsc' and '--tt'."
         message7    = "if given, files with the corresponding indices between <int1>  and <int2> are processed. If only one file needs to be processed, only provide one integer, e.g. --index <int1>.\n If this flag is not enabled, all files within the directory will be processed."
+        message8    = "write mode for the scalars. It can only take the values 'a' (append) or 'w' (write). If given, it will override the default settings and apply to all scalars."
 
         th.Text(message0, prefix=prefix0)
         th.Text(message1, prefix=prefix1)
@@ -389,6 +401,7 @@ class Order:
         th.Text(message5, prefix=prefix5)
         th.Text(message6, prefix=prefix6)
         th.Text(message7, prefix=prefix7)
+        th.Text(message8, prefix=prefix8)
 
     # Turns the user arguments into a dictionary
     def getUserArguments(self):
@@ -419,6 +432,7 @@ class Order:
         dictionary["ray"]                       = self.ray
         dictionary["ray_start"]                 = self.ray_start
         dictionary["ray_end"]                   = self.ray_end
+        dictionary["write_mode"]                = self.write_mode
 
         return dictionary
         

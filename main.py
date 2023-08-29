@@ -59,7 +59,7 @@ if screenshot is not None:
 # Delete existing data files that will be processed
 if arguments_dictionary["quantify"]: 
     quant_none              = qs.Quant(None, pathObject, None, None, None, None)
-    if quantitative_scalars is not None:
+    if quantitative_scalars is not None and arguments_dictionary["write_mode"] is None:
         for i in range(len(quantitative_scalars)):
             dimension                           = 1
             qsc                                 = quantitative_scalars[i]

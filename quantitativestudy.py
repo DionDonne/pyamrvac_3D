@@ -55,6 +55,7 @@ class Quant:
                     file_name , folder_name, header = self.fileDetails(scalar=scalar, data_type=data_type)
                     write_mode = 'a'
 
+                if self.dict_arg["write_mode"] is not None: write_mode = self.dict_arg["write_mode"]
                 self.writeData(file_name, folder_name, data, dimension, header, write_mode)
 
             elif data_type == 'sl':

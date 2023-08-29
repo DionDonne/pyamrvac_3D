@@ -161,3 +161,7 @@ class Error:
     def processAllFilesNoZero(self):
         th.Text("Error: Cannot process all files if file with index 0000 is not present. This can be resolved by specificying a custom range via '--index <int1>:<int2>'. Activate the command line with '-h' for the help message.")
         sys.exit()
+
+    def unknownWriteMode(self):
+        th.Text("Error: Unknown write mode. The flag --wm can only take the values 'a' or 'w'.")
+        sys.exit()
