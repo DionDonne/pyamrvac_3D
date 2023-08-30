@@ -22,6 +22,7 @@ class Order:
         self.index                      = -1
         self.amr_level                  = -1
         self.np                         = 1
+        self.ruler                      = False
         self.slice_scalar               = "density"
         self.dict_dft                   = dict_dft
         self.sclim                      = None          # streamline colour limits
@@ -195,7 +196,7 @@ class Order:
             opts, args = getopt.getopt(argv, "hp:l:qvd:", ["help", "path=", "amr_level=", "ss=", "sl", 
                                                        "vl", "vsc=", "ssc=", "index=", "sclim=",
                                                        "vlim=", "vclim=", "np=", "slice","slice_scalar=",
-                                                        "dt=", "qsc=", "ray=", "rs=", "re=", "wm="])
+                                                        "dt=", "qsc=", "ray=", "rs=", "re=", "wm=", "ruler"])
 
         except getopt.GetoptError as err:
             print()
@@ -288,6 +289,9 @@ class Order:
             elif o == "--wm":
                 self.write_mode             = str(a)
 
+            elif o == "--ruler":
+                self.ruler                  = True
+
             else:
                 assert False, "unhandled option"
 
@@ -329,6 +333,7 @@ class Order:
         prefix13    = "     (optional)                --slice: "
         prefix14    = "     (optional)         --slice_scalar: "
         prefix15    = "     (optional)            --amr_level: "
+        perfix16    = "     (optional)                --ruler: "
 
         message0    = "path of the directory."
         message1    = "flag to enable the visualisation the data"
@@ -346,6 +351,7 @@ class Order:
         message13   = "if given, slice plot will be enabled."
         message14   = "if given, the slice is coloured according to the provided scalar. Ranges of the slice plot are determined by vlim or vclim."
         message15   = "Transform data into a uniform grid with provided level. Requires an integer strictly greater than zero."
+        message16   = "Flag to activate a ruler tool in the interactive window. Left-mouse click to measure distances between two points."
 
         th.Text(message0, prefix=prefix0)
         th.Text(message1, prefix=prefix1)
@@ -363,6 +369,7 @@ class Order:
         th.Text(message13, prefix=prefix13)
         th.Text(message14, prefix=prefix14)
         th.Text(message15, prefix=prefix15)
+        th.Teext(message16, prefix=prefix16)
 
         print()
 
@@ -424,6 +431,7 @@ class Order:
         dictionary["np"]                        = self.np
         dictionary["plot_slice"]                = self.plot_slice
         dictionary["slice_scalar"]              = self.slice_scalar
+        dictionary['ruler']                     = self.ruler
 
         # Quantification
         dictionary["quantify"]                  = self.quantify

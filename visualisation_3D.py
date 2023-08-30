@@ -324,7 +324,7 @@ class ThreeD:
 
         if self.dict_dft["show_grid"]:
             plotter.show_bounds(bounds=bounds.flatten(), font_size=20, 
-                                xlabel="x [Mm]", ylabel="y [Mm]", zlabel="z [Mm]", font_family=self.dict_dft["colorbar_font"])
+                                xtitle="x [Mm]", ytitle="y [Mm]", ztitle="z [Mm]", font_family=self.dict_dft["colorbar_font"], color=self.dict_dft["textbox_color"])
                                 
         if self.dict_dft["show_time"]:
             dft_format      = self.dict_dft["textbox_format"]
@@ -342,6 +342,11 @@ class ThreeD:
         plotter.set_background('black')
         self.save_camera_settings(plotter, screenshot)
         
+        # Left-mouse click for distance measurement
+        if self.dict_arg["ruler"]:
+            def distance(a, b, distance):
+                plotter.add_text(f'Distance: {distance:.2f}', name='dist', color=self.dict_dft['textbox_color'])
+            plotter.add_measurement_widget(distance, color=self.dict_dft['textbox_color'])
 
         if screenshot is None: plotter.show()
 
@@ -363,7 +368,6 @@ class ThreeD:
                     plotter.save_graphic(outputFilePath)
                     
                 plotter.close()
-
 
     # Press p to save camera settings
     def save_camera_settings(self, plotter, camera_settings_name):
