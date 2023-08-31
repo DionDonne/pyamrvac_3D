@@ -27,6 +27,7 @@ class Order:
         self.dict_dft                   = dict_dft
         self.sclim                      = None          # streamline colour limits
         self.vclim                      = None          # volume colour limits
+        self.slclim                     = None          # Slice colour limits
         # volume limits for clipping. Since a None object would not work here 
         # (see func dp.pointToCell()), give it a standard value.
         self.vlim                       = ["min", "max"]      
@@ -95,14 +96,15 @@ class Order:
         if self.validIndex(): self.reformatIndex()
 
         if self.visualise:
-            if self.screenshot is not None: self.checkString("ss", self.screenshot)
-
-            if (self.plot_slice and self.plot_volume) and (self.slice_scalar != self.volume_scalar):
-                eh.Error().ScalarSliceAndVolumeNotSame()
+            if self.screenshot is not None: 
+                for screenshot in self.screenshot:
+                    self.checkString("ss", screenshot)
 
             if self.sclim is not None: self.sclim = self.reformatRanges(self.sclim, float, "sclim")
 
             if self.vclim is not None: self.vclim = self.reformatRanges(self.vclim, float, "vclim")
+
+            if self.slclim is not None: self.slclim = self.reformatRanges(self.slclim, float, "vclim")
 
             if self.vlim != ["min", "max"]: self.vlim = self.reformatRanges(self.vlim, float, "vlim")
 
@@ -195,7 +197,7 @@ class Order:
         try:
             opts, args = getopt.getopt(argv, "hp:l:qvd:", ["help", "path=", "amr_level=", "ss=", "sl", 
                                                        "vl", "vsc=", "ssc=", "index=", "sclim=",
-                                                       "vlim=", "vclim=", "np=", "slice","slice_scalar=",
+                                                       "vlim=", "vclim=", "slclim=", "np=", "slice","slice_scalar=",
                                                         "dt=", "qsc=", "ray=", "rs=", "re=", "wm=", "ruler"])
 
         except getopt.GetoptError as err:
@@ -219,7 +221,7 @@ class Order:
                 self.visualise              = True
 
             elif o == "--ss":
-                self.screenshot             = str(a)
+                self.screenshot             = str(a).split()
                 if a == "": eh.Error().argumentIsEmptyString("--ss")
             
             elif o == "--sl":
@@ -250,6 +252,9 @@ class Order:
             
             elif o == "--vclim":
                 self.vclim                  = str(a)
+
+            elif o == "--slclim":
+                self.slclim                 = str(a)
             
             elif o == "--vlim":
                 self.vlim                   = str(a)
@@ -329,11 +334,12 @@ class Order:
         prefix9     = "     (optional)                 --vlim: "
         prefix10    = "     (optional)                --vclim: "
         prefix11    = "     (optional)                --sclim: "
-        prefix12    = "     (optional)                --index: "
-        prefix13    = "     (optional)                --slice: "
-        prefix14    = "     (optional)         --slice_scalar: "
-        prefix15    = "     (optional)            --amr_level: "
-        perfix16    = "     (optional)                --ruler: "
+        prefix12    = "     (optional)               --slclim: "
+        prefix13    = "     (optional)                --index: "
+        prefix14    = "     (optional)                --slice: "
+        prefix15    = "     (optional)         --slice_scalar: "
+        prefix16    = "     (optional)            --amr_level: "
+        prefix17    = "     (optional)                --ruler: "
 
         message0    = "path of the directory."
         message1    = "flag to enable the visualisation the data"
@@ -347,11 +353,12 @@ class Order:
         message9    = "if given, the volume is plotted within the provided range of the scalar. Format is the same as for sclim."
         message10   = "if given, the colours of the volume plot are limited to the provided range."
         message11   = "if given, the colours of the streamlines are limited to the provided range."
-        message12   = "if given, files with the corresponding indices between <int1>  and <int2> are processed. If only one file needs to be processed, only provide one integer, e.g. --index <int1>.\n If this flag is not enabled, all files within the directory starting with index 0 to N will be processed. Only works if the screenshot flag is enabled."
-        message13   = "if given, slice plot will be enabled."
-        message14   = "if given, the slice is coloured according to the provided scalar. Ranges of the slice plot are determined by vlim or vclim."
-        message15   = "Transform data into a uniform grid with provided level. Requires an integer strictly greater than zero."
-        message16   = "Flag to activate a ruler tool in the interactive window. Left-mouse click to measure distances between two points."
+        message12   = "if given, the colours of the slice plot are limited to the provided range."
+        message13   = "if given, files with the corresponding indices between <int1>  and <int2> are processed. If only one file needs to be processed, only provide one integer, e.g. --index <int1>.\n If this flag is not enabled, all files within the directory starting with index 0 to N will be processed. Only works if the screenshot flag is enabled."
+        message14   = "if given, slice plot will be enabled."
+        message15   = "if given, the slice is coloured according to the provided scalar. Ranges of the slice plot are determined by vlim or vclim."
+        message16   = "Transform data into a uniform grid with provided level. Requires an integer strictly greater than zero."
+        message17   = "Flag to activate a ruler tool in the interactive window. Left-mouse click to measure distances between two points."
 
         th.Text(message0, prefix=prefix0)
         th.Text(message1, prefix=prefix1)
@@ -369,7 +376,8 @@ class Order:
         th.Text(message13, prefix=prefix13)
         th.Text(message14, prefix=prefix14)
         th.Text(message15, prefix=prefix15)
-        th.Teext(message16, prefix=prefix16)
+        th.Text(message16, prefix=prefix16)
+        th.Text(message17, prefix=prefix17)
 
         print()
 
@@ -425,6 +433,7 @@ class Order:
         dictionary["plot_streamlines_pyvista"]  = self.plot_streamlines_pyvista
         dictionary["index"]                     = self.index
         dictionary["sclim"]                     = self.sclim
+        dictionary["slclim"]                    = self.slclim
         dictionary["vlim"]                      = self.vlim
         dictionary["vclim"]                     = self.vclim
         dictionary["amr_level"]                 = self.amr_level

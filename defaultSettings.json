@@ -14,7 +14,7 @@
 
     "pdf":"False",
     "show_time": "True",
-    "textbox_position": [150.0, 30.0],
+    "textbox_position": [150, 2100],
     "textbox_color": "white",
     "textbox_font": "times",
     "textbox_font_size": 60.0,
@@ -22,10 +22,11 @@
     "time_factor":"60.0",
 
     "cmap_volume": "inferno",
+    "cmap_slice": "RdYlGn",
     "cmap_streamlines": "coolwarm",
 
     "n_slices": 1,
-    "slice_coordinate_plane": [[0.0, 1.0, 0.0], [0.0, 0.0, 1.0]],
+    "slice_coordinate_plane": [[0.0, 1.0, 0.0], [1.0, 0.0, 0.0]],
     "slice_origin": [[0.0, 0.01, 0.0],[0.0, 1.0, 0.0]],
     "slice_offset": "True",
 
@@ -38,7 +39,7 @@
     "lighting_slice": "False",
 
 
-    "show_grid": "True",
+    "show_grid": "False",
     "wireframe_vl": "False",
     "wireframe_slice": "False",
     "wireframe_color": "white",
@@ -48,14 +49,18 @@
     "colorbar_volume_interactive": "False",
     "colorbar_streamlines_interactive": "False",
     "colorbar_color":"white",
-    "colorbar_volume_x": 0.35,
+    "colorbar_slice_x": 0.06,
+    "colorbar_slice_y": 0.02,
+    "colorbar_volume_x": 0.38,
     "colorbar_volume_y": 0.02,
-    "colorbar_streamlines_x": 0.67,
+    "colorbar_streamlines_x": 0.7,
     "colorbar_streamlines_y": 0.02,
+    
     "colorbar_title_font_size": 60,
     "colorbar_label_font_size": 50,
     "colorbar_vertical": "False",
     "colorbar_outline": "False",
+    "colorbar_slice_label_format": "%.2f",
     "colorbar_volume_label_format": "%.2f",
     "colorbar_streamlines_label_format": "%.2f",
     "colorbar_font": "times",

@@ -23,7 +23,7 @@ arguments_dictionary    = order.getUserArguments()
 plot_volume             = arguments_dictionary["plot_volume"]
 plot_streamlines        = arguments_dictionary["plot_streamlines"]
 plot_slice              = arguments_dictionary["plot_slice"]
-screenshot              = arguments_dictionary["screenshot"]
+screenshots             = arguments_dictionary["screenshot"]
 
 # Quantisation
 quantitative_scalars    = arguments_dictionary["quantitative_scalar"]
@@ -50,11 +50,12 @@ framerate               = int(default_settings["framerate"])
 time_array_1D           = np.zeros(len(datList))
 variable_array_1D       = np.zeros(len(datList))
 
-if screenshot is not None:
-    temp_path               = os.path.join(path_data, "png/3D")
-    image_path              = os.path.join(temp_path, screenshot)
-    animation_path          = os.path.join(image_path, "animation.mp4")
-    images_path_format      = os.path.join(image_path, "data%04d.png")
+if screenshots is not None:
+    for screenshot in screenshots:
+        temp_path               = os.path.join(path_data, "png/3D")
+        image_path              = os.path.join(temp_path, screenshot)
+        animation_path          = os.path.join(image_path, "animation.mp4")
+        images_path_format      = os.path.join(image_path, "data%04d.png")
 
 # Delete existing data files that will be processed
 if arguments_dictionary["quantify"]: 
@@ -147,10 +148,15 @@ def processData(index, index_min=-1, index_max=-1):
         # Pyvista does not allow a screenshot to be taken after the interactive window has been
         # shown. So first camera settings should be saved (with off_screen = False) and 
         # afterwards a screenshot will be taken when off_screen = True
-        if (screenshot is not None) and (not pathObject.JSONFileExists(screenshot)):
-            visualiseDat.createVisualisation(path_data) 
+        if (screenshots is not None):
+            for screenshot in screenshots:
+                if (not pathObject.JSONFileExists(screenshot)):
+                    visualiseDat.createVisualisation(path_data, screenshot) 
 
-        visualiseDat.createVisualisation(path_data) 
+                visualiseDat.createVisualisation(path_data, screenshot) 
+
+        else:
+            visualiseDat.createVisualisation(path_data)   
 
     if arguments_dictionary["quantify"]:
         quant_object                = qs.Quant(datFile, pathObject, arguments_dictionary, default_settings, path_data, index)
@@ -192,7 +198,7 @@ def animate():
     cmd_ffmpeg.wait()
 
 if __name__=="__main__":
-    if screenshot is not None:
+    if screenshots is not None:
         print()
         print("Images will be saved in {0:s}".format(image_path))
         print()

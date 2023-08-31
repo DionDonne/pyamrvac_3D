@@ -178,11 +178,10 @@ class ThreeD:
         self.mesh_vl["vec"]  = vvectors
 
     # Visualise the data
-    def createVisualisation(self, outputDir):
+    def createVisualisation(self, outputDir, screenshot=None):
         print("Creating the visualisation.")
         streamlines_scalar     = self.dict_arg["streamlines_scalar"]
         volume_scalar          = self.dict_arg["volume_scalar"] 
-        screenshot             = self.dict_arg["screenshot"]
 
         fileName            = self.pathObject.getFileNameNoExt(self.index)
 
@@ -201,9 +200,7 @@ class ThreeD:
         # Create slices if present
         if self.dict_arg["plot_slice"]:
             try:
-                title = ""
-                if self.dict_arg["plot_volume"]: title = "Volume & Slice"
-                else: title = "Slice"
+                title = "Slice"
 
                 slice_bar_dict = dict(title="{0:s}: {1:s}".format(title, self.dict_arg["slice_scalar"]), 
                                     interactive=self.dict_dft["colorbar_volume_interactive"], 
@@ -213,21 +210,20 @@ class ThreeD:
                                     title_font_size=self.dict_dft["colorbar_title_font_size"],
                                     label_font_size=self.dict_dft["colorbar_title_font_size"],
                                     outline=self.dict_dft["colorbar_outline"], 
-                                    fmt=self.dict_dft["colorbar_volume_label_format"], 
+                                    fmt=self.dict_dft["colorbar_slice_label_format"], 
                                     width=self.dict_dft["colorbar_width"],
                                     height=self.dict_dft["colorbar_height"],
-                                    position_x=self.dict_dft["colorbar_volume_x"],
-                                    position_y=self.dict_dft["colorbar_volume_y"],
+                                    position_x=self.dict_dft["colorbar_slice_x"],
+                                    position_y=self.dict_dft["colorbar_slice_y"],
                                     n_labels=self.dict_dft["colorbar_n_labels"])
                 
                 for slice in self.slices:
                     clim = None
-                    if self.dict_arg["vclim"] is not None: clim = self.dict_arg["vclim"]
-                    elif self.dict_arg["vlim"] != ["min", "max"]: clim = self.dict_arg["vlim"]
+                    if self.dict_arg["slclim"] is not None: clim = self.dict_arg["slclim"]
 
                     plotter.add_mesh(slice, 
                                      clim=clim,
-                                     cmap=self.dict_dft["cmap_volume"],
+                                     cmap=self.dict_dft["cmap_slice"],
                                      scalar_bar_args=slice_bar_dict,
                                      show_scalar_bar=True,
                                      opacity=self.dict_dft["opacity_slice"],
@@ -250,9 +246,6 @@ class ThreeD:
         if (self.dict_arg["plot_volume"]) and (self.mesh_vl is not None):
 
             show_scalar_bar = self.dict_dft["colorbar_volume"]
-            
-            # If slice is activated, scalar bar is already present
-            if self.dict_arg["plot_slice"]: show_scalar_bar = False
             
             volume_bar_dict = dict(title="Volume: " + volume_scalar, 
                                     interactive=self.dict_dft["colorbar_volume_interactive"], 
