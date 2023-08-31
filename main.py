@@ -150,12 +150,14 @@ def processData(index, index_min=-1, index_max=-1):
         # afterwards a screenshot will be taken when off_screen = True
         if (screenshots is not None):
             for screenshot in screenshots:
+                print("Creating the visualisation {0:s}.".format(screenshot))
                 if (not pathObject.JSONFileExists(screenshot)):
                     visualiseDat.createVisualisation(path_data, screenshot) 
 
                 visualiseDat.createVisualisation(path_data, screenshot) 
 
         else:
+            print("Creating the visualisation .")
             visualiseDat.createVisualisation(path_data)   
 
     if arguments_dictionary["quantify"]:
