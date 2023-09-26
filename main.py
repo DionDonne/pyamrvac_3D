@@ -50,12 +50,8 @@ framerate               = int(default_settings["framerate"])
 time_array_1D           = np.zeros(len(datList))
 variable_array_1D       = np.zeros(len(datList))
 
-if screenshots is not None:
-    for screenshot in screenshots:
-        temp_path               = os.path.join(path_data, "png/3D")
-        image_path              = os.path.join(temp_path, screenshot)
-        animation_path          = os.path.join(image_path, "animation.mp4")
-        images_path_format      = os.path.join(image_path, "data%04d.png")
+image_dir               = os.path.join(path_data, "png/3D")
+
 
 # Delete existing data files that will be processed
 if arguments_dictionary["quantify"]: 
@@ -157,7 +153,7 @@ def processData(index, index_min=-1, index_max=-1):
                 visualiseDat.createVisualisation(path_data, screenshot) 
 
         else:
-            print("Creating the visualisation .")
+            print("Creating the interactive window.")
             visualiseDat.createVisualisation(path_data)   
 
     if arguments_dictionary["quantify"]:
@@ -193,15 +189,21 @@ def processData(index, index_min=-1, index_max=-1):
     
 
 def animate():
-    if os.path.isfile(animation_path): os.remove(animation_path)
-    cmd_ffmpeg = subprocess.Popen(["ffmpeg", "-framerate", "{0:d}".format(framerate), "-i", "{0:s}".format(images_path_format), 
-                    "-filter_complex", "scale=2560:1600", "-c:v",  "libx265",  "-b:v", "16000k", 
-                    "-tag:v", "hvc1", "-pix_fmt", "p010le", "{0:s}".format(animation_path)])
-    cmd_ffmpeg.wait()
+    if screenshots is not None:
+        for screenshot in screenshots:
+            image_path              = os.path.join(image_dir, screenshot)
+            animation_path          = os.path.join(image_path, "animation.mp4")
+            images_path_format      = os.path.join(image_path, "data%04d.png")
+
+            if os.path.isfile(animation_path): os.remove(animation_path)
+            cmd_ffmpeg = subprocess.Popen(["ffmpeg", "-framerate", "{0:d}".format(framerate), "-i", "{0:s}".format(images_path_format), 
+                            "-filter_complex", "scale=2560:1600", "-c:v",  "libx265",  "-b:v", "16000k", 
+                            "-tag:v", "hvc1", "-pix_fmt", "p010le", "{0:s}".format(animation_path)])
+            cmd_ffmpeg.wait()
 
 if __name__=="__main__":
     if screenshots is not None:
         print()
-        print("Images will be saved in {0:s}".format(image_path))
+        print("Images will be saved in {0:s}".format(image_dir))
         print()
     main()

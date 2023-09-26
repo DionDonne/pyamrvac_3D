@@ -22,7 +22,7 @@
     "time_factor":"60.0",
 
     "cmap_volume": "inferno",
-    "cmap_slice": "RdYlGn",
+    "cmap_slice": "viridis",
     "cmap_streamlines": "coolwarm",
 
     "n_slices": 1,
@@ -66,7 +66,9 @@
     "colorbar_font": "times",
     "colorbar_width": 0.25,
     "colorbar_height": 0.05,
-    "colorbar_n_labels": 5,
+    "colorbar_slice_n_labels": 5,
+    "colorbar_volume_n_labels": 5,
+    "colorbar_streamlines_n_labels": 3,
 
     "window_width_screenshot": 3840,
     "window_height_screenshot": 2400,

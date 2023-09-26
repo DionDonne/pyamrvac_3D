@@ -57,15 +57,25 @@ class ThreeD:
     def createPolyDataMesh(self, overwrite_mesh=True):
         slData                          = sl.Streamlines(self.pathObject, self.index)
         vertices, lines, data_dict_sl   = slData.retrieveStreamLines()
-        
+        mesh_sl                         = None
+
         # Let user add custom variables
         slData.addCustomVariables(data_dict_sl)
 
-        mesh_sl      = pv.PolyData(vertices, lines=lines)
+        if self.dict_arg["filter_streamlines"]:
+            vertices, lines, data_dict_sl = slData.filter(vertices, lines, data_dict_sl)
+            if len(vertices) == 0: print('Zero streamlines are left after filtering. No streamlines are thus plotted.')
 
-        if overwrite_mesh: 
-            self.mesh_sl        = mesh_sl
-            self.data_dict_sl   = data_dict_sl
+        if len(vertices) == 0:
+            mesh_sl     = None
+            
+        else:
+
+            mesh_sl      = pv.PolyData(vertices, lines=lines)
+
+            if overwrite_mesh: 
+                self.mesh_sl        = mesh_sl
+                self.data_dict_sl   = data_dict_sl
 
         return [mesh_sl, data_dict_sl]
 
@@ -179,7 +189,6 @@ class ThreeD:
 
     # Visualise the data
     def createVisualisation(self, outputDir, screenshot=None):
-        print("Creating the visualisation.")
         streamlines_scalar     = self.dict_arg["streamlines_scalar"]
         volume_scalar          = self.dict_arg["volume_scalar"] 
 
@@ -215,7 +224,7 @@ class ThreeD:
                                     height=self.dict_dft["colorbar_height"],
                                     position_x=self.dict_dft["colorbar_slice_x"],
                                     position_y=self.dict_dft["colorbar_slice_y"],
-                                    n_labels=self.dict_dft["colorbar_n_labels"])
+                                    n_labels=self.dict_dft["colorbar_slice_n_labels"])
                 
                 for slice in self.slices:
                     clim = None
@@ -260,7 +269,7 @@ class ThreeD:
                                     height=self.dict_dft["colorbar_height"],
                                     position_x=self.dict_dft["colorbar_volume_x"],
                                     position_y=self.dict_dft["colorbar_volume_y"],
-                                    n_labels=self.dict_dft["colorbar_n_labels"])
+                                    n_labels=self.dict_dft["colorbar_volume_n_labels"])
 
             plotter.add_mesh(
                 self.mesh_vl,
@@ -298,7 +307,7 @@ class ThreeD:
                                         height=self.dict_dft["colorbar_height"],
                                         position_x=self.dict_dft["colorbar_streamlines_x"],
                                         position_y=self.dict_dft["colorbar_streamlines_y"],
-                                        n_labels=self.dict_dft["colorbar_n_labels"])
+                                        n_labels=self.dict_dft["colorbar_streamlines_n_labels"])
 
             else: streamlines_scalar = None
 

@@ -140,6 +140,8 @@ class Streamlines:
         n_lines                                     = len(data_seeds_indices)
         correction_term                             = np.arange(1, n_lines, dtype=int)
         lines_npoints_indices                       = np.zeros(n_lines, dtype=int)
+
+        # Lines-array always start with the number of points within a line before the coordinates of the lines. So the correction term is add this additional element in the indexing
         lines_npoints_indices[1:]                   = data_seeds_indices[1:] + correction_term
 
         return lines_npoints_indices
@@ -167,3 +169,53 @@ class Streamlines:
         p_mag = np.sqrt(data_dict["b1"]**2 + data_dict["b2"]**2 + data_dict["b3"]**2) / 2.
         beta  = data_dict["p"] / p_mag
         data_dict["beta"] = beta
+
+    def filter(self, vertices, lines, data_dict_sl):
+        lines_index_array = self.dissectLinesArray()
+        data_index_array  = self.dissectDataDict()
+
+        index_array_data_filtered   = []
+        index_array_lines_filtered  = []
+
+        vertices_filtered           = []
+        lines_filtered              = []
+        data_dict_sl_filtered       = {}
+
+        variables = list(data_dict_sl.keys())
+        for variable in variables:
+            data_dict_sl_filtered[variable] = []
+
+        n_lines                     = len(lines_index_array)
+        pointer_data                = 0
+        for i in range(n_lines):
+            # Data_dict and vertices have the same indexing
+            data_index              = data_index_array[i]
+            x_seed, y_seed, z_seed  = vertices[data_index, :]
+
+            n_points = 0
+            if i < n_lines - 1: n_points = data_index_array[i + 1] - data_index
+            else: n_points = len(data_dict_sl[variables[0]]) - data_index
+
+            # Constraints
+            constraint1             = x_seed >= 0.0
+            constraint2             = data_dict_sl["v2"][data_index] < 0.0
+
+            if constraint1 and constraint2:
+                line_array      = np.arange(pointer_data - 1, pointer_data + n_points, dtype=int)
+                line_array[0]   = n_points
+                lines_filtered += list(line_array)
+                
+                vertices_filtered += list(vertices[data_index:data_index + n_points])
+
+                for variable in variables:
+                    data_dict_sl_filtered[variable] += list(data_dict_sl[variable][data_index: data_index + n_points])
+
+                pointer_data += n_points
+
+            
+        for variable in variables:
+            data_dict_sl_filtered[variable] = np.array(data_dict_sl_filtered[variable], dtype=float)
+
+        return [vertices_filtered, lines_filtered, data_dict_sl_filtered]
+
+

@@ -25,6 +25,7 @@ class Order:
         self.ruler                      = False
         self.slice_scalar               = "density"
         self.dict_dft                   = dict_dft
+        self.filter_streamlines         = False
         self.sclim                      = None          # streamline colour limits
         self.vclim                      = None          # volume colour limits
         self.slclim                     = None          # Slice colour limits
@@ -55,7 +56,7 @@ class Order:
             ssc                 ="Te"
             path                = r"/run/media/diond/EHD/amrvac/tests/levitation_condensation_3D/final_better_refinement/data"
             #path                = r"/Users/diond/numerical/amrvac/tests/levitation_condensation_3D/model_candidate2/data"
-            index               = "1"
+            index               = "300"
             sclim               = "0.0:1.8"
             vlim                = "0.:2.0"
             vclim               = "0.:1.8"
@@ -71,7 +72,7 @@ class Order:
             re  = "[1., 1., 2.]"
             wm  = 'a'
 
-            argv = ["python ", "-p", path, '-q', '--qsc', qsc, "--dt", dt, '--index', index, "--wm", wm]
+            argv = ["python ", "-p", path, '-v', '--ssc', ssc,'--index', index, "--filter_streamlines"]
             print(argv)
             self.readCommand(argv[1:])
 
@@ -198,7 +199,8 @@ class Order:
             opts, args = getopt.getopt(argv, "hp:l:qvd:", ["help", "path=", "amr_level=", "ss=", "sl", 
                                                        "vl", "vsc=", "ssc=", "index=", "sclim=",
                                                        "vlim=", "vclim=", "slclim=", "np=", "slice","slice_scalar=",
-                                                        "dt=", "qsc=", "ray=", "rs=", "re=", "wm=", "ruler"])
+                                                        "dt=", "qsc=", "ray=", "rs=", "re=", "wm=", "ruler",
+                                                        "filter_streamlines"])
 
         except getopt.GetoptError as err:
             print()
@@ -258,6 +260,9 @@ class Order:
             
             elif o == "--vlim":
                 self.vlim                   = str(a)
+
+            elif o == "--filter_streamlines":
+                self.filter_streamlines     = True
             
             elif o in ("-l", "--amr_level"):
                 try:
@@ -340,6 +345,7 @@ class Order:
         prefix15    = "     (optional)         --slice_scalar: "
         prefix16    = "     (optional)            --amr_level: "
         prefix17    = "     (optional)                --ruler: "
+        prefix18    =  "    (optional)   --filter_streamlines: "
 
         message0    = "path of the directory."
         message1    = "flag to enable the visualisation the data"
@@ -359,6 +365,7 @@ class Order:
         message15   = "if given, the slice is coloured according to the provided scalar. Ranges of the slice plot are determined by vlim or vclim."
         message16   = "Transform data into a uniform grid with provided level. Requires an integer strictly greater than zero."
         message17   = "Flag to activate a ruler tool in the interactive window. Left-mouse click to measure distances between two points."
+        message18   = "if given, streamlines will be filtered according to the function filter() in the streamlines.py file."
 
         th.Text(message0, prefix=prefix0)
         th.Text(message1, prefix=prefix1)
@@ -378,6 +385,7 @@ class Order:
         th.Text(message15, prefix=prefix15)
         th.Text(message16, prefix=prefix16)
         th.Text(message17, prefix=prefix17)
+        th.Text(message18, prefix=prefix18)
 
         print()
 
@@ -441,6 +449,7 @@ class Order:
         dictionary["plot_slice"]                = self.plot_slice
         dictionary["slice_scalar"]              = self.slice_scalar
         dictionary['ruler']                     = self.ruler
+        dictionary["filter_streamlines"]        = self.filter_streamlines
 
         # Quantification
         dictionary["quantify"]                  = self.quantify
