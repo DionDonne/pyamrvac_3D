@@ -312,7 +312,12 @@ class ThreeD:
             else: streamlines_scalar = None
 
             tubes = self.mesh_sl.tube(radius=self.dict_dft["tube_radius"])
-            plotter.add_mesh(tubes,
+
+            # Clip according to bounds of user
+            user_bounds    = self.dat.getBoundariesCuttedGrid().flatten() / self.dat.ds.length_unit
+            tubes_clipped  = tubes.clip_box(user_bounds, invert=False)
+
+            plotter.add_mesh(tubes_clipped,
                                 clim=self.dict_arg["sclim"],
                                 scalars=streamlines_scalar,
                                 cmap=self.dict_dft["cmap_streamlines"],
@@ -342,6 +347,8 @@ class ThreeD:
                             color=self.dict_dft['textbox_color'])
 
         plotter.set_background('black')
+
+
         self.save_camera_settings(plotter, screenshot)
         
         # Left-mouse click for distance measurement
