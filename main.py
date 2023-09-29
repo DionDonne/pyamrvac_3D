@@ -108,7 +108,8 @@ def main():
         if arguments_dictionary['visualise'] and default_settings["animate"]:
             print("-"*100)  
             print("Merging images to produce an animation.")
-            animate()
+            animate(start_number=index_min)
+
 
     else:
         processData(index1)
@@ -188,7 +189,7 @@ def processData(index, index_min=-1, index_max=-1):
     print("Processed index {0:04d}".format (index))
     
 
-def animate():
+def animate(start_number=0):
     if screenshots is not None:
         for screenshot in screenshots:
             image_path              = os.path.join(image_dir, screenshot)
@@ -196,9 +197,17 @@ def animate():
             images_path_format      = os.path.join(image_path, "data%04d.png")
 
             if os.path.isfile(animation_path): os.remove(animation_path)
-            cmd_ffmpeg = subprocess.Popen(["ffmpeg", "-framerate", "{0:d}".format(framerate), "-i", "{0:s}".format(images_path_format), 
-                            "-filter_complex", "scale=2560:1600", "-c:v",  "libx265",  "-b:v", "16000k", 
-                            "-tag:v", "hvc1", "-pix_fmt", "p010le", "{0:s}".format(animation_path)])
+            cmd_ffmpeg = subprocess.Popen(["ffmpeg", 
+                                            "-start_number", str(start_number),
+                                            "-framerate", "{0:d}".format(framerate), 
+                                            "-i", "{0:s}".format(images_path_format), 
+                                            "-filter_complex", "scale=2560:1600", 
+                                            "-c:v",  "libx265",  
+                                            "-b:v", "16000k", 
+                                            "-tag:v", "hvc1", 
+                                            "-pix_fmt", "p010le", 
+                                            "{0:s}".format(animation_path), 
+                                            ])
             cmd_ffmpeg.wait()
 
 if __name__=="__main__":
