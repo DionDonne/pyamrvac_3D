@@ -92,7 +92,7 @@ class Quant:
 
         if scalar is not None:
             if scalar == "mass":
-                header              = np.array(["time [s]", "prominence [g]", "simulation [g]"], dtype=str)
+                header              = np.array(["time [s]", "prominence [g]", "simulation [g]", "flux rope (-3.3) [g]", "flux rope (-3.0) [g]"], dtype=str)
                 file_name           = file_name_format_scalar.format(data_type, scalar)
                 folder_name         = data_folder_scalar
 
@@ -128,11 +128,21 @@ class Quant:
         volume_sim          = cut_ad_sim["cell_volume"]
         mass_sim            = self.trapezoidal(volume_sim, rho_sim) * self.dat.getUnitFactor("rho") * unit_volume
 
+        # Flux rope mass 
+        mass_fr = np.zeros(2)
+        if self.index == 219 or self.index == 263:
+            for y, b3_max in enumerate([-3.3, -3.0]):
+                cut_ad_fr           = self.dat.clipScalar(self.dat.full_ad, "b3", -100., b3_max, self.dict_arg["amr_level"])
+                rho_fr              = cut_ad_fr["rho"]
+                volume_fr           = cut_ad_fr["cell_volume"]
+                mass_fr_val         = self.trapezoidal(volume_fr, rho_fr) * self.dat.getUnitFactor("rho") * unit_volume
 
+                mass_fr[y]          = mass_fr_val
+                
         time    = self.dat.getTime()
 
-        data        = np.zeros(shape=(1,3))
-        data[0, :]  = np.array([time, mass_prom, mass_sim])
+        data        = np.zeros(shape=(1, 5))
+        data[0, :]  = np.array([time, mass_prom, mass_sim, *mass_fr])
         
         return data
 
@@ -223,7 +233,7 @@ class Quant:
                 # Write header
                 line = ''
                 for title in header:
-                    line += title.rjust(20)
+                    line += title.rjust(25)
                 
                 line += "\n"
                 file.write(line)
@@ -232,7 +242,7 @@ class Quant:
             for row in data:
                 line = ""
                 for data_val in row:
-                    line += "{0:20.5e}".format(data_val)
+                    line += "{0:25.5e}".format(data_val)
 
                 line += "\n"
                 file.write(line)
@@ -248,7 +258,7 @@ class Quant:
             # Write header
             line = ''
             for title in header:
-                line += title.rjust(20)
+                line += title.rjust(25)
             
             line += "\n"
             file.write(line)
@@ -256,7 +266,7 @@ class Quant:
             for row in data:
                 line = ""
                 for data_val in row:
-                    line += "{0:20.5e}".format(data_val)
+                    line += "{0:25.5e}".format(data_val)
 
                 line += "\n"
                 file.write(line)
