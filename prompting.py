@@ -55,8 +55,8 @@ class Order:
             plot_streamlines    = True
             vsc                 = "Te"
             ssc                 ="Te"
-            #path                = r"/volume2/scratch/diond/amrvac/tests/levitation_condensation_3D/final_better_refinement/data"
-            path                = r"~/Downloads/"
+            path                = r"/volume2/scratch/diond/amrvac/tests/levitation_condensation_3D/final_better_refinement/data"
+            #path                = r"~/Downloads/"
             index               = "55"
             sclim               = "0.0:1.8"
             vlim                = "0.:2.0"
@@ -70,12 +70,12 @@ class Order:
             # Debugging quantisation
             dt  = 'dt'
             qsc = 'mass_rate'
-            ray = "jeffrey"
+            ray = "finger1"
             rs  = "[1., 1., 1.]"
             re  = "[1., 1., 2.]"
             wm  = 'a'
 
-            argv = ["python ", "-p", path, '-v', '--index', index, "--visrays", visrays]
+            argv = ["python ", "-p", path, '-q', '--index', 354, "--ray", ray]
             print(argv)
             self.readCommand(argv[1:])
 

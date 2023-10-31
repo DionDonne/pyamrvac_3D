@@ -216,9 +216,17 @@ class Quant:
         data[:,1]   = ray_obj["y"]        
         data[:,2]   = ray_obj["z"]
 
+        x0 = r0[0] * float(self.dat.ds.length_unit)
+        y0 = r0[1] * float(self.dat.ds.length_unit)
+        z0 = r0[2] * float(self.dat.ds.length_unit)
+        x  = np.array(ray_obj["x"], dtype=float)
+        y  = np.array(ray_obj["y"], dtype=float)
+        z  = np.array(ray_obj["z"], dtype=float)
+        s  = np.sqrt( (x - x0)**2 + (y - y0)**2 + (z - z0)**2)
+
+        sorted_ray = np.argsort(s)
         for i, variable in enumerate(variables):
-            ray_sort = np.argsort(ray_obj["t"])
-            data[:, i] = ray_obj[variable][ray_sort] * self.dat.getUnitFactor(variable)
+            data[:, i] = ray_obj[variable][sorted_ray] * self.dat.getUnitFactor(variable)
         
         return data
 
