@@ -5,10 +5,10 @@
     "xmax":  3.0,
 
     "ymin": 0.0,
-    "ymax": 8.0,
+    "ymax": 15.0,
 
-    "zmin": -3.0,
-    "zmax":  3.0,
+    "zmin": -6.0,
+    "zmax":  6.0,
 
     "2.#################################": "visualisation",
 
@@ -61,7 +61,7 @@
     "colorbar_vertical": "False",
     "colorbar_outline": "False",
     "colorbar_slice_label_format": "%.2f",
-    "colorbar_volume_label_format": "%.2e",
+    "colorbar_volume_label_format": "%.2f",
     "colorbar_streamlines_label_format": "%.2f",
     "colorbar_font": "times",
     "colorbar_width": 0.25,

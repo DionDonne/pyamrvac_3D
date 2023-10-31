@@ -217,7 +217,8 @@ class Quant:
         data[:,2]   = ray_obj["z"]
 
         for i, variable in enumerate(variables):
-            data[:, i] = ray_obj[variable] * self.dat.getUnitFactor(variable)
+            ray_sort = np.argsort(ray_obj["t"])
+            data[:, i] = ray_obj[variable][ray_sort] * self.dat.getUnitFactor(variable)
         
         return data
 
