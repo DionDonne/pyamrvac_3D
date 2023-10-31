@@ -136,11 +136,12 @@ def processData(index, index_min=-1, index_max=-1):
     if plot_streamlines and not pathObject.indexTxtExists(index):
                     eh.Error().noTxtFiles(index)
 
-    datFilePath = pathObject.getFileFromIndex(index)[0]
-    datFile     = dp.Dat(datFilePath, arguments_dictionary, default_settings) 
-        
+    datFilePath     = pathObject.getFileFromIndex(index)[0]
+    datFile         = dp.Dat(datFilePath, arguments_dictionary, default_settings) 
+    quant_object    = qs.Quant(datFile, pathObject, arguments_dictionary, default_settings, path_data, index)
+
     if arguments_dictionary["visualise"]:
-        visualiseDat = vz.ThreeD(pathObject, datFile, arguments_dictionary, default_settings, index=index)
+        visualiseDat = vz.ThreeD(pathObject, datFile, arguments_dictionary, default_settings, index=index, quant=quant_object)
         
         # Pyvista does not allow a screenshot to be taken after the interactive window has been
         # shown. So first camera settings should be saved (with off_screen = False) and 
@@ -157,9 +158,7 @@ def processData(index, index_min=-1, index_max=-1):
             print("Creating the interactive window.")
             visualiseDat.createVisualisation(path_data)   
 
-    if arguments_dictionary["quantify"]:
-        quant_object                = qs.Quant(datFile, pathObject, arguments_dictionary, default_settings, path_data, index)
-        
+    if arguments_dictionary["quantify"]:        
         if quantitative_scalars is not None:
             for i in range(len(quantitative_scalars)):
                 qsc                                 = quantitative_scalars[i]

@@ -31,7 +31,8 @@ class Order:
         self.slclim                     = None          # Slice colour limits
         # volume limits for clipping. Since a None object would not work here 
         # (see func dp.pointToCell()), give it a standard value.
-        self.vlim                       = ["min", "max"]      
+        self.vlim                       = ["min", "max"]  
+        self.visrays                    = None    
         
         # Quantification
         self.quantify                   = False
@@ -64,6 +65,7 @@ class Order:
             ss                  = "ky_blob_2"
             slice_scalar        = "m1"
             amr_level           = 1
+            visrays             = "ycenter"
 
             # Debugging quantisation
             dt  = 'dt'
@@ -73,7 +75,7 @@ class Order:
             re  = "[1., 1., 2.]"
             wm  = 'a'
 
-            argv = ["python ", "-p", path, '-v', '--index', index, "--slice_scalar", slice_scalar]
+            argv = ["python ", "-p", path, '-v', '--index', index, "--visrays", visrays]
             print(argv)
             self.readCommand(argv[1:])
 
@@ -140,7 +142,7 @@ class Order:
                     if len(write_modes.union(write_modes_user)) > 2: eh.Error().unknownWriteMode()
 
             # Rays
-            if self.ray is not None:
+            if (self.ray is not None) or (self.visrays is not None):
                 path_object = fh.Path(self.path)
 
                 # Check if ray has valid characters and count newly defined rays
@@ -201,7 +203,7 @@ class Order:
                                                        "vl", "vsc=", "ssc=", "index=", "sclim=",
                                                        "vlim=", "vclim=", "slclim=", "np=", "slice","slice_scalar=",
                                                         "dt=", "qsc=", "ray=", "rs=", "re=", "wm=", "ruler",
-                                                        "filter_streamlines"])
+                                                        "filter_streamlines", "visrays="])
 
         except getopt.GetoptError as err:
             print()
@@ -303,6 +305,9 @@ class Order:
             elif o == "--ruler":
                 self.ruler                  = True
 
+            elif o == "--visrays":
+                self.visrays                = str(a).split()
+
             else:
                 assert False, "unhandled option"
 
@@ -346,7 +351,8 @@ class Order:
         prefix15    = "     (optional)         --slice_scalar: "
         prefix16    = "     (optional)            --amr_level: "
         prefix17    = "     (optional)                --ruler: "
-        prefix18    =  "    (optional)   --filter_streamlines: "
+        prefix18    = "     (optional)   --filter_streamlines: "
+        prefix19    = "     (optional)              --visrays: "
 
         message0    = "path of the directory."
         message1    = "flag to enable the visualisation the data"
@@ -364,9 +370,10 @@ class Order:
         message13   = "if given, files with the corresponding indices between <int1>  and <int2> are processed. If only one file needs to be processed, only provide one integer, e.g. --index <int1>.\n If this flag is not enabled, all files within the directory starting with index 0 to N will be processed. Only works if the screenshot flag is enabled."
         message14   = "if given, slice plot will be enabled."
         message15   = "if given, the slice is coloured according to the provided scalar. Ranges of the slice plot are determined by vlim or vclim."
-        message16   = "Transform data into a uniform grid with provided level. Requires an integer strictly greater than zero."
-        message17   = "Flag to activate a ruler tool in the interactive window. Left-mouse click to measure distances between two points."
+        message16   = "transform data into a uniform grid with provided level. Requires an integer strictly greater than zero."
+        message17   = "flag to activate a ruler tool in the interactive window. Left-mouse click to measure distances between two points."
         message18   = "if given, streamlines will be filtered according to the function filter() in the streamlines.py file."
+        message19   = "visualises the provided rays. Multiple rays can be provided in the following for: --visrays 'ray1 ray2'. Note that the rays should first be defined before it can be visualised."
 
         th.Text(message0, prefix=prefix0)
         th.Text(message1, prefix=prefix1)
@@ -387,7 +394,7 @@ class Order:
         th.Text(message16, prefix=prefix16)
         th.Text(message17, prefix=prefix17)
         th.Text(message18, prefix=prefix18)
-
+        th.Text(message19, prefix=prefix19)
         print()
 
     def usage_quantification(self):
@@ -451,6 +458,7 @@ class Order:
         dictionary["slice_scalar"]              = self.slice_scalar
         dictionary['ruler']                     = self.ruler
         dictionary["filter_streamlines"]        = self.filter_streamlines
+        dictionary["visrays"]                   = self.visrays
 
         # Quantification
         dictionary["quantify"]                  = self.quantify

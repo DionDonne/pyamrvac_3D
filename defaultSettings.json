@@ -1,14 +1,14 @@
 {
     "1.#################################": "data",
 
-    "xmin": -10.0,
-    "xmax":  10.0,
+    "xmin": -3.0,
+    "xmax":  3.0,
 
-    "ymin": "min",
-    "ymax": "max",
+    "ymin": 0.0,
+    "ymax": 8.0,
 
-    "zmin": -10.0,
-    "zmax":  10.0,
+    "zmin": -3.0,
+    "zmax":  3.0,
 
     "2.#################################": "visualisation",
 
@@ -27,7 +27,7 @@
 
     "n_slices": 1,
     "slice_coordinate_plane": [[0.0, 1.0, 0.0], [1.0, 0.0, 0.0], [0.0, 0.0, 1.0]],
-    "slice_origin": [[0.0, 7.0, 0], [0.0, 0.001, 0.0], [0.0, 0.001, 0.0]],
+    "slice_origin": [[0.0, 0.001, 0], [0.0, 0.001, 0.0], [0.0, 0.001, 0.0]],
     "slice_offset": "True",
 
     "tube_radius": 0.05,
@@ -39,7 +39,7 @@
     "lighting_slice": "False",
 
 
-    "show_grid": "True",
+    "show_grid": "False",
     "wireframe_vl": "False",
     "wireframe_slice": "False",
     "wireframe_color": "white",

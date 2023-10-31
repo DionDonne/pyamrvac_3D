@@ -165,11 +165,12 @@ class Dat:
     def getAllFields(self):
         fields      = np.array(self.ds.field_list, dtype=str)
         variables   = fields[:,1]
+        x1_str, x2_str, x3_str, dx1_str, dx2_str, dx3_str  = self.getCoordinates()
 
         # Add Coordinates
-        variables   = np.insert(variables, 0, x3)
-        variables   = np.insert(variables, 0, x2)
-        variables   = np.insert(variables, 0, x1)
+        variables   = np.insert(variables, 0, x3_str)
+        variables   = np.insert(variables, 0, x2_str)
+        variables   = np.insert(variables, 0, x1_str)
         return variables
 
     # Get the current time of the data

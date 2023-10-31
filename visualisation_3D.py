@@ -15,7 +15,7 @@ class ThreeD:
     # -- dict_arg (object): dictionary with user commands
     # -- dict_dft (object): dictionary with default settings 
     # -- index (int): index to specify whether multiple files need to be processed
-    def __init__(self, pathObject, dat, dict_arguments, default_settings, index=-1):
+    def __init__(self, pathObject, dat, dict_arguments, default_settings, index=-1, quant=None):
         self.mesh_sl        = None
         self.mesh_vl        = None
         self.dat            = dat
@@ -24,7 +24,8 @@ class ThreeD:
         self.dict_dft       = default_settings
         self.data_dict_sl   = None
         self.index          = -1
-        self.slices          = None
+        self.slices         = None
+        self.quant          = quant
 
         # If multiple files are processed, index is provided as a class variable
         if all(dict_arguments["index"] == -1) or (dict_arguments["index"][0] < dict_arguments["index"][1]):
@@ -353,6 +354,19 @@ class ThreeD:
 
             else:
                 print("No streamlines are present within the provided bounds.")
+
+        # Plot the rays 
+        if self.dict_arg["visrays"] is not None:
+            for ray_name in self.dict_arg["visrays"]:
+                r0, r1     = self.quant.retrieveRayEndPoints(ray_name)
+                length     = np.sqrt(np.sum((r1 - r0)**2))
+                arrow_mesh = pv.Arrow(start=r0,
+                                      direction=r1 - r0,
+                                      tip_length=0.6 / length,
+                                      tip_radius=0.3 / length,
+                                      shaft_radius=0.2 / length,
+                                      scale=length)
+                plotter.add_mesh(arrow_mesh)
 
         bounds = self.dat.getBoundariesCuttedGrid()
         if self.dat.enable_units: bounds = bounds / float(self.dat.ds.length_unit)
