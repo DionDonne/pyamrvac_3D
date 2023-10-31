@@ -54,14 +54,15 @@ class Order:
             plot_streamlines    = True
             vsc                 = "Te"
             ssc                 ="Te"
-            path                = r"/run/media/diond/EHD/amrvac/tests/levitation_condensation_3D/final_better_refinement/data"
-            #path                = r"/Users/diond/numerical/amrvac/tests/levitation_condensation_3D/model_candidate2/data"
-            index               = "300"
+            #path                = r"/volume2/scratch/diond/amrvac/tests/levitation_condensation_3D/final_better_refinement/data"
+            path                = r"~/Downloads/"
+            index               = "55"
             sclim               = "0.0:1.8"
             vlim                = "0.:2.0"
             vclim               = "0.:1.8"
             np                  = 1
             ss                  = "ky_blob_2"
+            slice_scalar        = "m1"
             amr_level           = 1
 
             # Debugging quantisation
@@ -72,7 +73,7 @@ class Order:
             re  = "[1., 1., 2.]"
             wm  = 'a'
 
-            argv = ["python ", "-p", path, '-v', '--ssc', ssc,'--index', index, "--filter_streamlines"]
+            argv = ["python ", "-p", path, '-v', '--index', index, "--slice_scalar", slice_scalar]
             print(argv)
             self.readCommand(argv[1:])
 

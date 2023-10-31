@@ -92,7 +92,7 @@ class Quant:
 
         if scalar is not None:
             if scalar == "mass":
-                header              = np.array(["time [s]", "prominence [g]", "simulation [g]", "flux rope (-3.3) [g]", "flux rope (-3.0) [g]"], dtype=str)
+                header              = np.array(["time [s]", "prominence (0.1) [g]", "prominence (0.05) [g]", "prominence (0.025) [g]","simulation [g]", "flux rope (-3.3) [g]", "flux rope (-3.2) [g]"], dtype=str)
                 file_name           = file_name_format_scalar.format(data_type, scalar)
                 folder_name         = data_folder_scalar
 
@@ -113,14 +113,15 @@ class Quant:
         unit_volume             = float(self.dat.ds.length_unit)**3
 
         # Prominence mass
-        mass_prom               = 0.0e0
-        cut_ad_prom             = self.dat.clipScalar(self.dat.full_ad, self.dict_dft["pm_variable"], 
-                                         *self.dict_dft["pm_lim"],self.dict_arg["amr_level"])
-        
-        if len(cut_ad_prom["x"]) != 0:
-            volume_prom         = cut_ad_prom["cell_volume"]
-            rho_prom            = cut_ad_prom["rho"] 
-            mass_prom           = self.trapezoidal(volume_prom, rho_prom) * self.dat.getUnitFactor("rho") * unit_volume
+        mass_prom               = np.zeros(3)
+        for x, Tmax in enumerate([0.1, 0.05, 0.025]):
+            cut_ad_prom             = self.dat.clipScalar(self.dat.full_ad, self.dict_dft["pm_variable"], 
+                                            0, Tmax, self.dict_arg["amr_level"])
+            
+            if len(cut_ad_prom["x"]) != 0:
+                volume_prom         = cut_ad_prom["cell_volume"]
+                rho_prom            = cut_ad_prom["rho"] 
+                mass_prom[x]        = self.trapezoidal(volume_prom, rho_prom) * self.dat.getUnitFactor("rho") * unit_volume
 
         # Entire simulation
         cut_ad_sim          = self.dat.full_ad
@@ -131,18 +132,16 @@ class Quant:
         # Flux rope mass 
         mass_fr = np.zeros(2)
         if self.index == 219 or self.index == 263:
-            for y, b3_max in enumerate([-3.3, -3.0]):
+            for y, b3_max in enumerate([-3.3, -3.2]):
                 cut_ad_fr           = self.dat.clipScalar(self.dat.full_ad, "b3", -100., b3_max, self.dict_arg["amr_level"])
                 rho_fr              = cut_ad_fr["rho"]
                 volume_fr           = cut_ad_fr["cell_volume"]
-                mass_fr_val         = self.trapezoidal(volume_fr, rho_fr) * self.dat.getUnitFactor("rho") * unit_volume
-
-                mass_fr[y]          = mass_fr_val
+                mass_fr[y]         = self.trapezoidal(volume_fr, rho_fr) * self.dat.getUnitFactor("rho") * unit_volume
                 
         time    = self.dat.getTime()
 
-        data        = np.zeros(shape=(1, 5))
-        data[0, :]  = np.array([time, mass_prom, mass_sim, *mass_fr])
+        data        = np.zeros(shape=(1, 7))
+        data[0, :]  = np.array([time, *mass_prom, mass_sim, *mass_fr])
         
         return data
 

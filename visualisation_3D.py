@@ -90,7 +90,19 @@ class ThreeD:
 
         if len(corners) == 0: self.mesh_vl = None
         else:
-            if self.dat.enable_units: corners = corners / float(self.dat.ds.length_unit)
+            if self.dat.enable_units: 
+                if self.dat.getGeometry() == 'cartesian':   corners = corners / float(self.dat.ds.length_unit)
+                elif self.dat.getGeometry() == 'spherical': 
+
+                    # Transform to Cartesian coordinates
+                    x = corners[:, 0] * np.sin(corners[:, 1]) * np.cos(corners[:, 2]) / float(self.dat.ds.length_unit)
+                    y = corners[:, 0] * np.sin(corners[:, 1]) * np.sin(corners[:, 2]) / float(self.dat.ds.length_unit)
+                    z = corners[:, 0] * np.cos(corners[:, 1])  / float(self.dat.ds.length_unit)
+
+                    corners[:, 0] = x
+                    corners[:, 1] = y
+                    corners[:, 2] = z
+
             celltypes           = np.empty(len(cell_references), dtype=np.uint8)
             celltypes[:]        = pv.CellType.HEXAHEDRON
             mesh                = pv.UnstructuredGrid(cell_references, celltypes, corners)
@@ -128,17 +140,29 @@ class ThreeD:
 
         slices = []
 
-        for i in range(self.dict_dft["n_slices"]):
-            slice_bounds    = self.dat.calcSliceBounds(i)
-            cut_ad          = self.dat.clipLocation(*slice_bounds, self.dict_arg["amr_level"])
-            mesh            = self.createUnstructuredMesh(cut_ad, "slice", overwrite_mesh=False) 
-            plane           = np.array(self.dict_dft["slice_coordinate_plane"][i]) 
-            coordinates     = np.array(self.dict_dft["slice_origin"][i])
+        if self.dat.getGeometry() == 'cartesian':
+            for i in range(self.dict_dft["n_slices"]):
+                slice_bounds    = self.dat.calcSliceBounds(i)
+                cut_ad          = self.dat.clipLocation(*slice_bounds, self.dict_arg["amr_level"])
+                mesh            = self.createUnstructuredMesh(cut_ad, "slice", overwrite_mesh=False) 
+                plane           = np.array(self.dict_dft["slice_coordinate_plane"][i]) 
+                coordinates     = np.array(self.dict_dft["slice_origin"][i])
 
-            if self.dict_dft["slice_offset"]: coordinates += 0.001
-            
-            slice = mesh.slice(normal=plane, origin=coordinates)
-            slices.append(slice)
+                if self.dict_dft["slice_offset"]: coordinates += 0.001
+                
+                slice = mesh.slice(normal=plane, origin=coordinates)
+                slices.append(slice)
+
+        elif self.dat.getGeometry() == 'spherical':
+            for i in range(self.dict_dft["n_slices"]):
+                mesh            = self.createUnstructuredMesh(self.dat.full_ad, "slice", overwrite_mesh=False) 
+                plane           = np.array(self.dict_dft["slice_coordinate_plane"][i]) 
+                coordinates     = np.array(self.dict_dft["slice_origin"][i])
+
+                if self.dict_dft["slice_offset"]: coordinates += 0.001
+                
+                slice = mesh.slice(normal=plane, origin=coordinates)
+                slices.append(slice)
 
         self.slices = slices
 
@@ -317,20 +341,24 @@ class ThreeD:
             user_bounds    = self.dat.getBoundariesCuttedGrid().flatten() / self.dat.ds.length_unit
             tubes_clipped  = tubes.clip_box(user_bounds, invert=False)
 
-            plotter.add_mesh(tubes_clipped,
-                                clim=self.dict_arg["sclim"],
-                                scalars=streamlines_scalar,
-                                cmap=self.dict_dft["cmap_streamlines"],
-                                scalar_bar_args = streamlines_bar_dict,
-                                opacity=self.dict_dft["opacity_streamlines"],
-                                show_scalar_bar=self.dict_dft["colorbar_streamlines"],
-                                lighting=self.dict_dft["lighting_streamlines"])
+            if tubes_clipped.n_cells != 0:
+                plotter.add_mesh(tubes_clipped,
+                                    clim=self.dict_arg["sclim"],
+                                    scalars=streamlines_scalar,
+                                    cmap=self.dict_dft["cmap_streamlines"],
+                                    scalar_bar_args = streamlines_bar_dict,
+                                    opacity=self.dict_dft["opacity_streamlines"],
+                                    show_scalar_bar=self.dict_dft["colorbar_streamlines"],
+                                    lighting=self.dict_dft["lighting_streamlines"])
+
+            else:
+                print("No streamlines are present within the provided bounds.")
 
         bounds = self.dat.getBoundariesCuttedGrid()
         if self.dat.enable_units: bounds = bounds / float(self.dat.ds.length_unit)
 
         if self.dict_dft["show_grid"]:
-            plotter.show_bounds(bounds=bounds.flatten(), font_size=20, 
+            plotter.show_bounds(bounds=bounds.flatten(), font_size=20, axes_ranges=[-1.5, 1.5, 0, 15, 10, 20], 
                                 xtitle="x [Mm]", ytitle="y [Mm]", ztitle="z [Mm]", font_family=self.dict_dft["colorbar_font"], color=self.dict_dft["textbox_color"])
                                 
         if self.dict_dft["show_time"]:
@@ -458,7 +486,17 @@ class ThreeD:
         zmin        = self.dict_dft["zmin"]
         zmax        = self.dict_dft["zmax"]
         bounds_dft  = np.array([xmin, xmax, ymin, ymax, zmin, zmax])
-        bounds_grid = self.dat.getBoundariesCuttedGrid() / float(self.dat.ds.length_unit)
+        bounds_grid = self.dat.getBoundariesCuttedGrid() 
+        
+        if self.dat.getGeometry() == "cartesian":
+            bounds_grid[:]  /=  float(self.dat.ds.length_unit)  
+
+        elif self.dat.getGeometry() == "spherical":
+            r_max            = bounds_grid[0, 1]          
+
+            bounds_grid[0, :]       = [-r_max, r_max]
+            bounds_grid[1, :]       = [-r_max, r_max]
+            bounds_grid[2, :]       = [-r_max, r_max]
 
         for k in range(3):
             bounds_min = bounds_dft[2*k]

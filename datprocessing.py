@@ -27,6 +27,19 @@ class Dat:
         self.loadData()
         self.initialiseVariables()
         
+    def getGeometry(self):
+        return str(self.ds.geometry)
+
+    def getCoordinates(self, string=True):
+        coordinates = None
+        geometry = self.getGeometry()
+        if geometry == "cartesian":   coordinates = ["x", "y", "z", "dx", "dy", "dz"]
+        elif geometry == "spherical": coordinates = ["r", "theta", "phi", "dr", "dtheta", "dphi"]
+
+        coordinates = np.array(coordinates)
+        return coordinates
+
+
 
     # Loads the .dat files of amrvac using yt. Arguments are 
     # -- enableUnit (boolean): enable units or not
@@ -111,6 +124,8 @@ class Dat:
         variables   = self.getAllFields()
 
         units       = []
+        x1_str, x2_str, x3_str, dx1_str, dx2_str, dx3_str = self.getCoordinates()
+
         for i, variable in enumerate(variables):
             unit = None
             if variable == "rho":
@@ -125,7 +140,7 @@ class Dat:
             elif variable == "e":
                 unit = str(self.full_ad.ds.pressure_unit.units)
 
-            elif variable in ("x", "y", "z"):
+            elif variable in (x1_str, x2_str, x3_str):
                 unit = str(self.full_ad.ds.length_unit.units)
 
             else:
@@ -152,9 +167,9 @@ class Dat:
         variables   = fields[:,1]
 
         # Add Coordinates
-        variables   = np.insert(variables, 0, "z")
-        variables   = np.insert(variables, 0, "y")
-        variables   = np.insert(variables, 0, "x")
+        variables   = np.insert(variables, 0, x3)
+        variables   = np.insert(variables, 0, x2)
+        variables   = np.insert(variables, 0, x1)
         return variables
 
     # Get the current time of the data
@@ -213,8 +228,15 @@ class Dat:
 
     # Returns the physical boundaries of the grid
     def getBoundariesGrid(self):
-        lower_bounds    = np.array(self.ds.domain_left_edge, dtype=float)  * float(self.ds.length_unit) 
-        upper_bounds    = np.array(self.ds.domain_right_edge, dtype=float) * float(self.ds.length_unit)
+        lower_bounds    = np.zeros(3)
+        upper_bounds    = np.zeros(3)
+
+        lower_bounds[:]    = np.array(self.ds.domain_left_edge, dtype=float)  
+        upper_bounds[:]    = np.array(self.ds.domain_right_edge, dtype=float)
+
+        if self.getGeometry() == "cartesian":
+            lower_bounds[:] *= float(self.ds.length_unit) 
+            upper_bounds[:] *= float(self.ds.length_unit)
 
         # Transform into a (N, 2) matrix, depending on the dimensions N
         boundaries      = np.zeros((len(lower_bounds), 2))
@@ -233,18 +255,22 @@ class Dat:
         user_bounds_upper = np.array([self.dict_dft["xmax"], self.dict_dft["ymax"], self.dict_dft["zmax"]])
 
         if user_bounds_lower[0] != "min": 
-            lower_bounds[0] = float(user_bounds_lower[0]) * float(self.ds.length_unit)
+            lower_bounds[0] = float(user_bounds_lower[0]) 
         if user_bounds_lower[1] != "min": 
-            lower_bounds[1] = float(user_bounds_lower[1]) * float(self.ds.length_unit)
+            lower_bounds[1] = float(user_bounds_lower[1]) 
         if user_bounds_lower[2] != "min": 
-            lower_bounds[2] = float(user_bounds_lower[2]) * float(self.ds.length_unit)
+            lower_bounds[2] = float(user_bounds_lower[2]) 
 
         if user_bounds_upper[0] != "max": 
-            upper_bounds[0] = float(user_bounds_upper[0]) * float(self.ds.length_unit)
+            upper_bounds[0] = float(user_bounds_upper[0]) 
         if user_bounds_upper[1] != "max": 
-            upper_bounds[1] = float(user_bounds_upper[1]) * float(self.ds.length_unit)
+            upper_bounds[1] = float(user_bounds_upper[1]) 
         if user_bounds_upper[2] != "max": 
-            upper_bounds[2] = float(user_bounds_upper[2]) * float(self.ds.length_unit)
+            upper_bounds[2] = float(user_bounds_upper[2]) 
+
+        if self.getGeometry() == "cartesian":
+            lower_bounds[:] *= float(self.ds.length_unit) 
+            upper_bounds[:] *= float(self.ds.length_unit)
 
         boundaries[:, 0] = lower_bounds
         boundaries[:, 1] = upper_bounds
@@ -389,7 +415,9 @@ class Dat:
     # -- corners (array): (8 * N x 3)-array with coordinates of every cell corner
     # -- cell_references (array): (N x 8)-array with references within the 'corners' variable
     def unstructuredGridToCellData(self, grid):
-        N_points = grid["x"].size
+        x1_str, x2_str, x3_str, dx1_str, dx2_str, dx3_str = self.getCoordinates()
+
+        N_points = grid[x1_str].size
 
         N_cellcorners           = 8 * N_points
         corners                 = np.zeros((N_cellcorners, 3)) 
@@ -397,12 +425,12 @@ class Dat:
         cell_references[:, 0]   = 8
 
         offset  = np.arange(0, 8, 1, dtype=int) * N_points
-        x1      = np.array(grid["x"], dtype=float)
-        x2      = np.array(grid["y"], dtype=float)
-        x3      = np.array(grid["z"], dtype=float)            
-        dx      = np.array(grid["dx"], dtype=float)
-        dy      = np.array(grid["dy"], dtype=float)
-        dz      = np.array(grid["dz"], dtype=float)
+        x1      = np.array(grid[x1_str], dtype=float)
+        x2      = np.array(grid[x2_str], dtype=float)
+        x3      = np.array(grid[x3_str], dtype=float)            
+        dx      = np.array(grid[dx1_str], dtype=float)
+        dy      = np.array(grid[dx2_str], dtype=float)
+        dz      = np.array(grid[dx3_str], dtype=float)
 
         # Calculate cell corners
         corners[offset[0] : offset[0] + N_points]  = np.stack((x1 - dx/2., x2 - dy/2., x3 - dz/2.), axis=1)
@@ -428,8 +456,10 @@ class Dat:
 
     # Transforms the (regridded) data into cell data
     def uniformGridToCellData(self, grid):
+        x1_str, x2_str, x3_str, dx1_str, dx2_str, dx3_str = self.getCoordinates()
+
         if self.dict_arg["amr_level"] != -1:
-            N_points = grid["x"].size
+            N_points = grid[x1_str].size
 
             N_cellcorners           = 8 * N_points
             corners                 = np.zeros((N_cellcorners, 3)) 
@@ -437,9 +467,9 @@ class Dat:
             cell_references[:, 0]   = 8
 
             offset  = np.arange(0, 8, 1, dtype=int) * N_points
-            x1      = np.array(grid["x"], dtype=float)
-            x2      = np.array(grid["y"], dtype=float)
-            x3      = np.array(grid["z"], dtype=float)            
+            x1      = np.array(grid[x1_str], dtype=float)
+            x2      = np.array(grid[x2_str], dtype=float)
+            x3      = np.array(grid[x3_str], dtype=float)            
             dx, dy, dz              = self.calcSmallestDifferential()
 
             # Calculate cell corners
@@ -475,43 +505,45 @@ class Dat:
         cut_ad = self.full_ad
         if ad is not None: cut_ad = ad
 
+        x1_str, x2_str, x3_str, dx1_str, dx2_str, dx3_str = self.getCoordinates()
+
         # Unstructured Grid
         if amr_level == -1:
             if xmin != "min": 
-                cut_ad = cut_ad.cut_region(['(obj["x"] > {0:f})'.format(float(xmin)*unit_length)])
+                cut_ad = cut_ad.cut_region(['(obj["{0:s}"] > {1:f})'.format(x1_str, float(xmin)*unit_length)])
             if ymin != "min": 
-                cut_ad = cut_ad.cut_region(['(obj["y"] > {0:f})'.format(float(ymin)*unit_length)])
+                cut_ad = cut_ad.cut_region(['(obj["{0:s}"] > {1:f})'.format(x2_str, float(ymin)*unit_length)])
             if zmin != "min": 
-                cut_ad = cut_ad.cut_region(['(obj["z"] > {0:f})'.format(float(zmin)*unit_length)])
+                cut_ad = cut_ad.cut_region(['(obj["{0:s}"] > {1:f})'.format(x3_str, float(zmin)*unit_length)])
 
             if xmax != "max": 
-                cut_ad = cut_ad.cut_region(['(obj["x"] < {0:f})'.format(float(xmax)*unit_length)])
+                cut_ad = cut_ad.cut_region(['(obj["{0:s}"] < {1:f})'.format(x1_str, float(xmax)*unit_length)])
             if ymax != "max": 
-                cut_ad = cut_ad.cut_region(['(obj["y"] < {0:f})'.format(float(ymax)*unit_length)])
+                cut_ad = cut_ad.cut_region(['(obj["{0:s}"] < {1:f})'.format(x2_str, float(ymax)*unit_length)])
             if zmax != "max": 
-                cut_ad = cut_ad.cut_region(['(obj["z"] < {0:f})'.format(float(zmax)*unit_length)])
+                cut_ad = cut_ad.cut_region(['(obj["{0:s}"] < {1:f})'.format(x3_str, float(zmax)*unit_length)])
 
         # Uniform Grid
         else:
-            mask    = np.ones(shape=cut_ad["x"].size, dtype=bool)
+            mask    = np.ones(shape=cut_ad[x1_str].size, dtype=bool)
             if xmin != "min": 
-                mask_tmp    = cut_ad["x"] > float(xmin)*unit_length
+                mask_tmp    = cut_ad[x1_str] > float(xmin)*unit_length
                 mask        = mask & mask_tmp
             if ymin != "min": 
-                mask_tmp    = cut_ad["y"] > float(ymin)*unit_length
+                mask_tmp    = cut_ad[x2_str] > float(ymin)*unit_length
                 mask        = mask & mask_tmp
             if zmin != "min": 
-                mask_tmp    = cut_ad["z"] > float(zmin)*unit_length
+                mask_tmp    = cut_ad[x3_str] > float(zmin)*unit_length
                 mask        = mask & mask_tmp
 
             if xmax != "max": 
-                mask_tmp    = cut_ad["x"] < float(xmax)*unit_length
+                mask_tmp    = cut_ad[x1_str] < float(xmax)*unit_length
                 mask        = mask & mask_tmp
             if ymax != "max": 
-                mask_tmp    = cut_ad["y"] < float(ymax)*unit_length
+                mask_tmp    = cut_ad[x2_str] < float(ymax)*unit_length
                 mask        = mask & mask_tmp
             if zmax != "max": 
-                mask_tmp    = cut_ad["z"] < float(zmax)*unit_length
+                mask_tmp    = cut_ad[x3_str] < float(zmax)*unit_length
                 mask        = mask & mask_tmp
 
             cut_ad = self.clipUniformGrid(cut_ad, mask)
@@ -637,11 +669,13 @@ class Dat:
     # -- x1 is the most slowest varying variable in the data. Because of the cutted volume, 
     #    the regularity in the data is broken and we need to iterate manually over the data
     def examineVolume(self, ad, tolerance=1.e-3):
-        N                       = ad["x"].size
+        x1_str, x2_str, x3_str, dx1_str, dx2_str, dx3_str = self.getCoordinates()
+
+        N                       = ad[x1_str].size
         coordinates_array       = np.zeros((3, N)) 
-        coordinates_array[0, :] = np.array(ad["x"])
-        coordinates_array[1, :] = np.array(ad["y"])
-        coordinates_array[2, :] = np.array(ad["z"])
+        coordinates_array[0, :] = np.array(ad[x1_str])
+        coordinates_array[1, :] = np.array(ad[x2_str])
+        coordinates_array[2, :] = np.array(ad[x3_str])
 
         # This variable is not an array but a list, see 'Notes' of associated function
         boundariesAllBlocks     = self.getBoundariesAllBlocks()

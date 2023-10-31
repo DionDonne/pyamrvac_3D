@@ -197,8 +197,9 @@ class Streamlines:
             else: n_points = len(data_dict_sl[variables[0]]) - data_index
 
             # Constraints
-            constraint1             = x_seed >= 0.0
-            constraint2             = data_dict_sl["v2"][data_index] < 0.0
+            constraint1             = i == 112
+            constraint2 = True
+            #constraint2             = data_dict_sl["v2"][data_index] < 0.0
 
             if constraint1 and constraint2:
                 line_array      = np.arange(pointer_data - 1, pointer_data + n_points, dtype=int)

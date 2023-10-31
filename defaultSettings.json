@@ -1,14 +1,14 @@
 {
     "1.#################################": "data",
 
-    "xmin": "min",
-    "xmax": "max",
+    "xmin": -10.0,
+    "xmax":  10.0,
 
-    "ymin": 0.0,
-    "ymax": 35.0,
+    "ymin": "min",
+    "ymax": "max",
 
-    "zmin": "min",
-    "zmax": "max",
+    "zmin": -10.0,
+    "zmax":  10.0,
 
     "2.#################################": "visualisation",
 
@@ -26,8 +26,8 @@
     "cmap_streamlines": "coolwarm",
 
     "n_slices": 1,
-    "slice_coordinate_plane": [[0.0, 1.0, 0.0], [1.0, 0.0, 0.0]],
-    "slice_origin": [[0.0, 0.01, 0.0],[0.0, 1.0, 0.0]],
+    "slice_coordinate_plane": [[0.0, 1.0, 0.0], [1.0, 0.0, 0.0], [0.0, 0.0, 1.0]],
+    "slice_origin": [[0.0, 7.0, 0], [0.0, 0.001, 0.0], [0.0, 0.001, 0.0]],
     "slice_offset": "True",
 
     "tube_radius": 0.05,
@@ -39,7 +39,7 @@
     "lighting_slice": "False",
 
 
-    "show_grid": "False",
+    "show_grid": "True",
     "wireframe_vl": "False",
     "wireframe_slice": "False",
     "wireframe_color": "white",
@@ -60,8 +60,8 @@
     "colorbar_label_font_size": 50,
     "colorbar_vertical": "False",
     "colorbar_outline": "False",
-    "colorbar_slice_label_format": "%.1f",
-    "colorbar_volume_label_format": "%.1f",
+    "colorbar_slice_label_format": "%.2f",
+    "colorbar_volume_label_format": "%.2e",
     "colorbar_streamlines_label_format": "%.2f",
     "colorbar_font": "times",
     "colorbar_width": 0.25,
