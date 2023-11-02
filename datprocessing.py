@@ -155,7 +155,7 @@ class Dat:
 
         if variable == "rho": factor = float(self.full_ad.ds.density_unit)
         elif variable in ("b1", "b2", "b3"): factor = float(self.full_ad.ds.magnetic_unit)
-        elif variable in ("m1", "m2", "m3"): factor = float(self.full_ad.ds.velocity_unit)
+        elif variable in ("m1", "m2", "m3"): factor = float(self.full_ad.ds.velocity_unit) * float(self.full_ad.ds.density_unit)
         elif variable == "e": factor = float(self.full_ad.ds.pressure_unit)
         
         return factor
