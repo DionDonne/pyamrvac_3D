@@ -165,33 +165,27 @@ class Quant:
             for j, bound in enumerate(bounds[i]):
                 slice_data  = self.dat.getSliceArray(coordinate, bound, 1, tolerance=0.01)
                 
-                variable_v_perp = "m{0:d}".format(i + 1)
-                rho             = slice_data["rho"] 
-                v_perp          = slice_data[variable_v_perp] / 2.e0     # Factor 2 comes from interpolation with ghost cells (v=0 for ghostcells)
+                variable_m_perp = "m{0:d}".format(i + 1)
+                m_perp          = slice_data[variable_m_perp] / 2.e0     # Factor 2 comes from interpolation with ghost cells (v=0 for ghostcells)
                 area            = slice_data[dx1] * slice_data[dx2]
 
-                # Interpolate values at boundaries using ghostcell values
-                if i == 1 and j == 0 :
-                    dy  = np.array(slice_data["dy"] / unit_length)
-                    rho = (np.array(slice_data["rho"]) + self.rhoGhostCells(-dy)) / 2.e0
-
                 # Trapezoidal
-                integrand       = rho * v_perp
+                integrand       = m_perp
                 mass_rate_code  = self.trapezoidal(area, integrand, return_array = True)
-                mass_rate       = mass_rate_code * self.dat.getUnitFactor("rho") * self.dat.getUnitFactor("m2") * unit_area
+                mass_rate       = mass_rate_code * self.dat.getUnitFactor("m2") * unit_area
 
                 mask_v2_inflow  = None
                 mask_v2_outflow = None
 
                 # Min boundary
                 if j == 0: 
-                    mask_v2_inflow  = v_perp > 0.0e0
-                    mask_v2_outflow = v_perp < 0.0e0
+                    mask_v2_inflow  = m_perp > 0.0e0
+                    mask_v2_outflow = m_perp < 0.0e0
                 
                 # Max boundary
                 else: 
-                    mask_v2_inflow    = v_perp < 0.0e0
-                    mask_v2_outflow   = v_perp > 0.0e0
+                    mask_v2_inflow    = m_perp < 0.0e0
+                    mask_v2_outflow   = m_perp > 0.0e0
 
                 mass_rate_replenish = +np.abs(np.sum(mass_rate[mask_v2_inflow]))
                 mass_rate_drained   = -np.abs(np.sum(mass_rate[mask_v2_outflow]))

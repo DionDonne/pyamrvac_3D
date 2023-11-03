@@ -75,7 +75,7 @@ class Order:
             re  = "[1., 1., 2.]"
             wm  = 'a'
 
-            argv = ["python ", "-p", path, '-q', '--index', 354, "--ray", ray]
+            argv = ["python ", "-p", path, '-q', '--index', 354, "--qsc", 'mass_rate', "--dt", "dt"]
             print(argv)
             self.readCommand(argv[1:])
 
