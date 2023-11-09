@@ -635,16 +635,17 @@ class Dat:
 
     # Returns an array providing the slice array
     # Arguments:
-    # -- plane (str): 'x', 'y' or 'z'
-    # -- c0 (float) : the constant coordinate of the plane in code units
-    def getSliceArray(self, plane, c0, dimension, tolerance=0.01):
+    # -- plane (str)   : 'x', 'y' or 'z'
+    # -- c0 (float)    : the constant coordinate of the plane in code units
+    # -- uniform (bool): whether the array should be made uniform or not
+    def getSliceArray(self, plane, c0, uniform=False, tolerance=0.01):
         slice_data  = None
 
         # We create an offset to stay in the bounds of the grid
         dx       = np.min(self.calcSmallestDifferential()) / float(self.ds.length_unit)
         c0_new   = np.sign(c0) * (np.abs(c0) - tolerance * dx)
 
-        if dimension == 2:
+        if uniform:
             level       = self.getMaxAMRLevel() - 1
             nx, ny, nz  = self.getDimensions()
 

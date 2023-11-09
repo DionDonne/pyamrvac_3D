@@ -150,7 +150,9 @@ class Quant:
         data        = np.zeros(shape=(1,13))
         coordinates = ["x", "y", "z"]
         unit_length = float(self.dat.ds.length_unit)
-        bounds      = self.dat.getBoundariesGrid() / unit_length
+        bounds      = np.array([[-15.0,  15.0],
+                                [  5.0, 155.0],
+                                [-95.0,  95.0]])
         unit_area   = unit_length**2
 
         data[0, 0]     = self.dat.getTime()
@@ -161,9 +163,9 @@ class Quant:
             popped_dx     = 'd{0:s}'.format(coordinate)
             area_elements.remove(popped_dx)
             dx1, dx2      = area_elements
-
+            uniform       = False
             for j, bound in enumerate(bounds[i]):
-                slice_data  = self.dat.getSliceArray(coordinate, bound, 1, tolerance=0.01)
+                slice_data  = self.dat.getSliceArray(coordinate, bound, uniform, tolerance=0.01)
                 
                 variable_m_perp = "m{0:d}".format(i + 1)
                 m_perp          = slice_data[variable_m_perp] / 2.e0     # Factor 2 comes from interpolation with ghost cells (v=0 for ghostcells)
@@ -188,7 +190,11 @@ class Quant:
                     mask_v2_outflow   = m_perp > 0.0e0
 
                 mass_rate_replenish = +np.abs(np.sum(mass_rate[mask_v2_inflow]))
-                mass_rate_drained   = -np.abs(np.sum(mass_rate[mask_v2_outflow]))
+
+                # For the outflow rate, we want the mass drainage rate of the condensations, not the entire plasma
+                mask_condensations  = slice_data["Te"] <= 0.1
+                mask_prom_drain     = np.logical_and(mask_condensations, mask_v2_outflow)
+                mass_rate_drained   = -np.abs(np.sum(mass_rate[mask_prom_drain]))
 
 
                 data[0, (4*i) + 2*j + 1:(4*i) + 2*j + 3]  = np.array([mass_rate_replenish, mass_rate_drained])
