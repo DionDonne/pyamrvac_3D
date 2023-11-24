@@ -65,11 +65,14 @@ class Dat:
             ds = yt.load(self.path)
 
         self.ds = ds
+        
+        # Add custom variables
+        self.addCustomField()
 
         # Unstructured Grid
         usr_amr_level = self.dict_arg["amr_level"]
         if usr_amr_level == -1:
-            ad = ds.all_data()
+            ad = self.ds.all_data()
 
         # Uniform Data
         else:
@@ -83,6 +86,39 @@ class Dat:
         self.full_ad      = ad   
 
         return [ds, ad]
+
+    def addCustomFields(self):
+        # Current density magnitude
+        def _j(field, data):
+            return (
+                np.sqrt(
+                    data["amrvac", "j1"]**2
+                + data["amrvac", "j2"]**2
+                + data["amrvac", "j3"]**2
+                )
+            )
+
+        self.ds.add_field(
+            name=("gas", "j"),
+            function=_j,
+            sampling_type="local",
+        )
+
+        # Magnetic field magnitude
+        def _B(field, data):
+            return (
+                np.sqrt(
+                    data["amrvac", "b1"]**2
+                + data["amrvac", "b2"]**2
+                + data["amrvac", "b3"]**2
+                )
+            )
+
+        self.ds.add_field(
+            name=("gas", "b"),
+            function=_B,
+            sampling_type="local",
+        )
 
     # Initialise class variables
     def initialiseVariables(self):
