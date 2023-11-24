@@ -372,7 +372,7 @@ class ThreeD:
         if self.dat.enable_units: bounds = bounds / float(self.dat.ds.length_unit)
 
         if self.dict_dft["show_grid"]:
-            plotter.show_bounds(bounds=bounds.flatten(), font_size=20, axes_ranges=[-1.5, 1.5, 0, 15, 10, 20], 
+            plotter.show_bounds(bounds=bounds.flatten(), font_size=50, axes_ranges=[-20.0, 20., 0, 35, -100, 100], 
                                 xtitle="x [Mm]", ytitle="y [Mm]", ztitle="z [Mm]", font_family=self.dict_dft["colorbar_font"], color=self.dict_dft["textbox_color"])
                                 
         if self.dict_dft["show_time"]:

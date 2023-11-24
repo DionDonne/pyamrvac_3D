@@ -67,7 +67,7 @@ class Dat:
         self.ds = ds
         
         # Add custom variables
-        self.addCustomField()
+        self.addCustomFields()
 
         # Unstructured Grid
         usr_amr_level = self.dict_arg["amr_level"]
@@ -102,6 +102,7 @@ class Dat:
             name=("gas", "j"),
             function=_j,
             sampling_type="local",
+            units="dimensionless"
         )
 
         # Magnetic field magnitude
@@ -118,6 +119,7 @@ class Dat:
             name=("gas", "b"),
             function=_B,
             sampling_type="local",
+            units="dimensionless"
         )
 
     # Initialise class variables
