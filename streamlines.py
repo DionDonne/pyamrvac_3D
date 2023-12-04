@@ -196,12 +196,24 @@ class Streamlines:
             if i < n_lines - 1: n_points = data_index_array[i + 1] - data_index
             else: n_points = len(data_dict_sl[variables[0]]) - data_index
 
-            # Constraints
-            constraint1             = i == 112
-            constraint2 = True
-            #constraint2             = data_dict_sl["v2"][data_index] < 0.0
+            # Additional variables
+            ds      = 200.0 / 300.0 * 2**(-4)
+            y       = vertices[data_index: data_index + n_points, 1]
 
-            if constraint1 and constraint2:
+            index_loc_min = None 
+            if n_points > 1:
+                y_grad        = np.gradient(y)
+                index_loc_min = np.logical_and(y_grad <= 0.0, np.roll(y_grad, -1) >= 0.0)
+
+            # Constraints
+            constraint1             = np.min(data_dict_sl["Te"][data_index: data_index + n_points]) < 0.1
+            constraint2             = True#(n_points < int(110. / ds)) and (n_points > int(100. / ds))
+            constraint3  =  False
+            if index_loc_min is not None: 
+                if constraint2:
+                    constraint3 = any(index_loc_min[1:-1]) == True
+
+            if constraint1 and constraint2 and constraint3:
                 line_array      = np.arange(pointer_data - 1, pointer_data + n_points, dtype=int)
                 line_array[0]   = n_points
                 lines_filtered += list(line_array)

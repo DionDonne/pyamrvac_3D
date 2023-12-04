@@ -24,6 +24,7 @@ plot_volume             = arguments_dictionary["plot_volume"]
 plot_streamlines        = arguments_dictionary["plot_streamlines"]
 plot_slice              = arguments_dictionary["plot_slice"]
 screenshots             = arguments_dictionary["screenshot"]
+dat_loaded              = arguments_dictionary["dat_loaded"]
 
 # Quantisation
 quantitative_scalars    = arguments_dictionary["quantitative_scalar"]
@@ -136,9 +137,12 @@ def processData(index, index_min=-1, index_max=-1):
     if plot_streamlines and not pathObject.indexTxtExists(index):
                     eh.Error().noTxtFiles(index)
 
-    datFilePath     = pathObject.getFileFromIndex(index)[0]
-    datFile         = dp.Dat(datFilePath, arguments_dictionary, default_settings) 
-    quant_object    = qs.Quant(datFile, pathObject, arguments_dictionary, default_settings, path_data, index)
+    datFile     = None
+    quant_object = None
+    if dat_loaded:
+        datFilePath     = pathObject.getFileFromIndex(index)[0]
+        datFile         = dp.Dat(datFilePath, arguments_dictionary, default_settings) 
+        quant_object    = qs.Quant(datFile, pathObject, arguments_dictionary, default_settings, path_data, index)
 
     if arguments_dictionary["visualise"]:
         visualiseDat = vz.ThreeD(pathObject, datFile, arguments_dictionary, default_settings, index=index, quant=quant_object)

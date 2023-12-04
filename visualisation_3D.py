@@ -336,11 +336,13 @@ class ThreeD:
 
             else: streamlines_scalar = None
 
-            tubes = self.mesh_sl.tube(radius=self.dict_dft["tube_radius"])
+            tubes_clipped = self.mesh_sl.tube(radius=self.dict_dft["tube_radius"])
 
             # Clip according to bounds of user
-            user_bounds    = self.dat.getBoundariesCuttedGrid().flatten() / self.dat.ds.length_unit
-            tubes_clipped  = tubes.clip_box(user_bounds, invert=False)
+            if self.dict_arg["dat_loaded"]:
+                user_bounds    = self.dat.getBoundariesCuttedGrid().flatten() / self.dat.ds.length_unit
+                tubes_clipped  = tubes_clipped.clip_box(user_bounds, invert=False)
+
 
             if tubes_clipped.n_cells != 0:
                 plotter.add_mesh(tubes_clipped,
@@ -368,25 +370,29 @@ class ThreeD:
                                       scale=length)
                 plotter.add_mesh(arrow_mesh)
 
-        bounds = self.dat.getBoundariesCuttedGrid()
-        if self.dat.enable_units: bounds = bounds / float(self.dat.ds.length_unit)
+        if self.dict_arg["dat_loaded"]:
+            bounds = self.dat.getBoundariesCuttedGrid()
+            if self.dat.enable_units: bounds = bounds / float(self.dat.ds.length_unit)
 
-        if self.dict_dft["show_grid"]:
-            plotter.show_bounds(bounds=bounds.flatten(), font_size=50, axes_ranges=[-20.0, 20., 0, 35, -100, 100], 
-                                xtitle="x [Mm]", ytitle="y [Mm]", ztitle="z [Mm]", font_family=self.dict_dft["colorbar_font"], color=self.dict_dft["textbox_color"])
-                                
-        if self.dict_dft["show_time"]:
-            dft_format      = self.dict_dft["textbox_format"]
-            factor          = eval(self.dict_dft["time_factor"])
-            time            = self.dat.getTime()
-            time_nml        = time / factor
-            text            = dft_format.format(time_nml)
+            if self.dict_dft["show_grid"]:
+                plotter.show_bounds(bounds=bounds.flatten(), font_size=50, axes_ranges=[-20.0, 20., 0, 35, -100, 100], 
+                                    xtitle="x [Mm]", ytitle="y [Mm]", ztitle="z [Mm]", font_family=self.dict_dft["colorbar_font"], color=self.dict_dft["textbox_color"])
+                                    
+            if self.dict_dft["show_time"]:
+                dft_format      = self.dict_dft["textbox_format"]
+                factor          = eval(self.dict_dft["time_factor"])
+                time            = self.dat.getTime()
+                time_nml        = time / factor
+                text            = dft_format.format(time_nml)
 
-            plotter.add_text(text,  
-                            position=self.dict_dft['textbox_position'],
-                            font=self.dict_dft["textbox_font"],
-                            font_size=self.dict_dft["textbox_font_size"],
-                            color=self.dict_dft['textbox_color'])
+                plotter.add_text(text,  
+                                position=self.dict_dft['textbox_position'],
+                                font=self.dict_dft["textbox_font"],
+                                font_size=self.dict_dft["textbox_font_size"],
+                                color=self.dict_dft['textbox_color'])
+
+        else:
+            print("Since no data file has been loaded, the time & bounds cannot be displayed.")
 
         plotter.set_background('black')
 

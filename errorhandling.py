@@ -165,3 +165,7 @@ class Error:
     def unknownWriteMode(self):
         th.Text("Error: Unknown write mode. The flag --wm can only take the values 'a' or 'w'.")
         sys.exit()
+
+    def datNotLoaded(self):
+        th.Text("Error: Cannot quantity or plot volume/slice if dat file is not loaded.")
+        sys.exit()

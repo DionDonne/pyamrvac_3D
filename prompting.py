@@ -43,6 +43,9 @@ class Order:
         self.ray_end                    = None
         self.write_mode                 = None
 
+        # Miscellaneous
+        self.dat_loaded                 = True
+
         argv = sys.argv[1:]
 
         # If ran from the terminal
@@ -55,7 +58,7 @@ class Order:
             plot_streamlines    = True
             vsc                 = "Te"
             ssc                 ="Te"
-            path                = r"/volume2/scratch/diond/amrvac/tests/levitation_condensation_3D/final_better_refinement/data"
+            path                = r"/volume2/scratch/diond/amrvac/tests/levitation_condensation_3D/final_better_refinement/data/many_fieldlines"
             #path                = r"~/Downloads/"
             index               = "55"
             sclim               = "0.0:1.8"
@@ -75,7 +78,7 @@ class Order:
             re  = "[1., 1., 2.]"
             wm  = 'a'
 
-            argv = ["python ", "-p", path, '-q', '--index', 354, "--qsc", 'mass_rate', "--dt", "dt"]
+            argv = ["python ", "-p", path, '-v', '--index', "380", "--ssc", ssc, "--filter", "no_dat"]
             print(argv)
             self.readCommand(argv[1:])
 
@@ -94,6 +97,10 @@ class Order:
 
         # Basics
         if (not self.quantify) and (not self.visualise): eh.Error().quantifyOrVisualise()
+
+        if (not self.dat_loaded) and (self.quantify or self.visrays or self.plot_volume or self.plot_slice):
+            eh.Error().datNotLoaded()
+
 
         if user_path.is_file: eh.Error().pathNotDirectory()
 
@@ -203,7 +210,7 @@ class Order:
                                                        "vl", "vsc=", "ssc=", "index=", "sclim=",
                                                        "vlim=", "vclim=", "slclim=", "np=", "slice","slice_scalar=",
                                                         "dt=", "qsc=", "ray=", "rs=", "re=", "wm=", "ruler",
-                                                        "filter_streamlines", "visrays="])
+                                                        "filter_streamlines", "visrays=", "no_dat"])
 
         except getopt.GetoptError as err:
             print()
@@ -308,6 +315,9 @@ class Order:
             elif o == "--visrays":
                 self.visrays                = str(a).split()
 
+            elif o == "--no_dat":
+                self.dat_loaded             = False
+
             else:
                 assert False, "unhandled option"
 
@@ -353,6 +363,7 @@ class Order:
         prefix17    = "     (optional)                --ruler: "
         prefix18    = "     (optional)   --filter_streamlines: "
         prefix19    = "     (optional)              --visrays: "
+        prefix20    = "     (optional)               --no_dat: "
 
         message0    = "path of the directory."
         message1    = "flag to enable the visualisation the data"
@@ -374,6 +385,7 @@ class Order:
         message17   = "flag to activate a ruler tool in the interactive window. Left-mouse click to measure distances between two points."
         message18   = "if given, streamlines will be filtered according to the function filter() in the streamlines.py file."
         message19   = "visualises the provided rays. Multiple rays can be provided in the following for: --visrays 'ray1 ray2'. Note that the rays should first be defined before it can be visualised."
+        message20   = "if provided, dat files are not loaded in order to visualise streamlines. Note that this will disable visualisation features that a require a dat file."
 
         th.Text(message0, prefix=prefix0)
         th.Text(message1, prefix=prefix1)
@@ -395,6 +407,8 @@ class Order:
         th.Text(message17, prefix=prefix17)
         th.Text(message18, prefix=prefix18)
         th.Text(message19, prefix=prefix19)
+        th.Text(message20, prefix=prefix20)
+
         print()
 
     def usage_quantification(self):
@@ -469,6 +483,8 @@ class Order:
         dictionary["ray_end"]                   = self.ray_end
         dictionary["write_mode"]                = self.write_mode
 
+        # Miscellaneous
+        dictionary["dat_loaded"]                = self.dat_loaded
         return dictionary
         
     def validIndex(self):

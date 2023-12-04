@@ -22,10 +22,9 @@ class Dat:
         
         is_dat_file = fh.Path(path).isDatFile()
 
-        if not is_dat_file: eh.Error().errorFileNotDat()
-
-        self.loadData()
-        self.initialiseVariables()
+        if is_dat_file: #eh.Error().errorFileNotDat()
+            self.loadData()
+            self.initialiseVariables()
         
     def getGeometry(self):
         return str(self.ds.geometry)

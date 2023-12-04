@@ -1,14 +1,14 @@
 {
     "1.#################################": "data",
 
-    "xmin": "min",
-    "xmax": "max",
+    "xmin": -3.0,
+    "xmax":  3.0,
 
     "ymin": 0.0,
-    "ymax": 35.0,
+    "ymax": 15.0,
 
-    "zmin": -65.0,
-    "zmax":  65.0,
+    "zmin": -6.0,
+    "zmax":  6.0,
 
     "2.#################################": "visualisation",
 
@@ -21,13 +21,13 @@
     "textbox_format": "Time (min): {0:5.1f}",
     "time_factor":"60.0",
 
-    "cmap_volume": "viridis",
+    "cmap_volume": "inferno",
     "cmap_slice": "viridis",
     "cmap_streamlines": "coolwarm",
 
     "n_slices": 1,
     "slice_coordinate_plane": [[0.0, 1.0, 0.0], [1.0, 0.0, 0.0], [0.0, 0.0, 1.0]],
-    "slice_origin": [[0.0, 0.001, 0], [0.0, 0.001, 0.0], [0.0, 0.001, 0.0]],
+    "slice_origin": [[0.0, 0.001, 0.0], [0.0, 0.001, 0.0], [0.0, 0.001, 0.0]],
     "slice_offset": "True",
 
     "tube_radius": 0.05,
@@ -39,7 +39,7 @@
     "lighting_slice": "False",
 
 
-    "show_grid": "True",
+    "show_grid": "False",
     "wireframe_vl": "False",
     "wireframe_slice": "False",
     "wireframe_color": "white",
