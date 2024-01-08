@@ -1,14 +1,14 @@
 {
     "1.#################################": "data",
 
-    "xmin":  "min",
-    "xmax":  "max",
+    "xmin": "min",
+    "xmax": "max",
 
-    "ymin": 4.90,
-    "ymax": 5.1,
+    "ymin":  0.0,
+    "ymax":  35.0,
 
-    "zmin": -0.2,
-    "zmax":  0.2,
+    "zmin": "min",
+    "zmax": "max",
 
     "2.#################################": "visualisation",
 
