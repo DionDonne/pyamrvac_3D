@@ -207,11 +207,11 @@ class Streamlines:
 
             # Constraints
             constraint1             = np.min(data_dict_sl["Te"][data_index: data_index + n_points]) < 0.1
-            constraint2             = True#(n_points < int(110. / ds)) and (n_points > int(100. / ds))
+            constraint2             = True#(n_points > int(160. / ds)) #and (n_points > int(100. / ds))
             constraint3  =  False
             if index_loc_min is not None: 
-                if constraint2:
-                    constraint3 = any(index_loc_min[1:-1]) == True
+                if constraint1 and constraint2:
+                    constraint3 = any(index_loc_min[1:-1]) 
 
             if constraint1 and constraint2 and constraint3:
                 line_array      = np.arange(pointer_data - 1, pointer_data + n_points, dtype=int)

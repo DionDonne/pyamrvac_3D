@@ -108,7 +108,7 @@ class Dat:
         def _B(field, data):
             return (
                 np.sqrt(
-                    data["amrvac", "b1"]**2
+                  data["amrvac", "b1"]**2
                 + data["amrvac", "b2"]**2
                 + data["amrvac", "b3"]**2
                 )
@@ -119,6 +119,77 @@ class Dat:
             function=_B,
             sampling_type="local",
             units="dimensionless"
+        )
+
+        # Net heating
+        def _netheat(field, data):
+            return (
+                np.array(data["amrvac", "H"]) - np.array(data["amrvac", "Lambda"])
+            )
+
+        self.ds.add_field(
+            name=("gas", "netheat"),
+            function=_netheat,
+            sampling_type="local",
+            units="dimensionless"
+        )
+
+        # Velocity magnitude
+        def _v(field,data):
+            rho = np.array(data["amrvac", "rho"])
+            v1  = np.array(data["amrvac", "m1"])  / rho
+            v2  = np.array(data["amrvac", "m2"])  / rho
+            v3  = np.array(data["amrvac", "m3"])  / rho
+
+            return np.sqrt(v1**2 + v2**2 + v3**2)
+
+        self.ds.add_field(
+            name=("gas", "v"),
+            function=_v,
+            sampling_type="local",
+            units="auto"
+            )
+
+        # v1
+        def _v1(field,data):
+            rho = np.array(data["amrvac", "rho"])
+            v1  = np.array(data["amrvac", "m1"])  / rho
+
+            return v1
+
+        self.ds.add_field(
+            name=("gas", "v1"),
+            function=_v1,
+            sampling_type="local",
+            units="auto"
+            )
+
+        # v2
+        def _v2(field,data):
+            rho = np.array(data["amrvac", "rho"])
+            v2  = np.array(data["amrvac", "m2"])  / rho
+
+            return v2
+
+        self.ds.add_field(
+            name=("gas", "v2"),
+            function=_v2,
+            sampling_type="local",
+            units="auto"
+            )
+
+        # v3
+        def _v3(field, data):
+            rho = np.array(data["amrvac", "rho"])
+            v3  = np.array(data["amrvac", "m3"])  / rho
+
+            return v3
+
+        self.ds.add_field(
+            name=("gas", "v3"),
+            function=_v3,
+            sampling_type="local",
+            units="auto"
         )
 
     # Initialise class variables
@@ -689,6 +760,7 @@ class Dat:
             if plane.lower() == 'x':    slice_data = self.ds.r[c0_new, ::2**level*ny*1j, ::2**level*nz*1j]
             elif plane.lower() == 'y':  slice_data = self.ds.r[::2**level*nx*1j, c0_new, ::2**level*nz*1j]
             else:                       slice_data = self.ds.r[::2**level*nx*1j, ::2**level*ny*1j, c0_new]
+        
         else:
             if plane.lower() == 'x':    slice_data = self.ds.r[c0_new, :, :]
             elif plane.lower() == 'y':  slice_data = self.ds.r[:, c0_new, :]

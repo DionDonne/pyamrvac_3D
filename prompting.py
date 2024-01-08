@@ -58,7 +58,7 @@ class Order:
             plot_streamlines    = True
             vsc                 = "Te"
             ssc                 ="Te"
-            path                = r"/volume2/scratch/diond/amrvac/tests/levitation_condensation_3D/final_better_refinement/data/many_fieldlines"
+            path                = r"/volume2/scratch/diond/amrvac/tests/levitation_condensation_3D/final_better_refinement/data/"
             #path                = r"~/Downloads/"
             index               = "55"
             sclim               = "0.0:1.8"
@@ -78,7 +78,7 @@ class Order:
             re  = "[1., 1., 2.]"
             wm  = 'a'
 
-            argv = ["python ", "-p", path, '-v', '--index', "380", "--ssc", ssc, "--filter", "no_dat"]
+            argv = ["python ", "-p", path, '-q', '--index', "281:285", "--qsc", qsc, "--dt", "dt"]
             print(argv)
             self.readCommand(argv[1:])
 

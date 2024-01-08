@@ -235,6 +235,7 @@ class ThreeD:
         if self.dict_arg["plot_slice"]:
             try:
                 title = "Slice"
+                show_slice_bar = self.dict_dft["colorbar_slice"]
 
                 slice_bar_dict = dict(title="{0:s}: {1:s}".format(title, self.dict_arg["slice_scalar"]), 
                                     interactive=self.dict_dft["colorbar_volume_interactive"], 
@@ -259,7 +260,7 @@ class ThreeD:
                                      clim=clim,
                                      cmap=self.dict_dft["cmap_slice"],
                                      scalar_bar_args=slice_bar_dict,
-                                     show_scalar_bar=True,
+                                     show_scalar_bar=show_slice_bar,
                                      opacity=self.dict_dft["opacity_slice"],
                                      lighting=self.dict_dft["lighting_slice"])
 
@@ -394,7 +395,7 @@ class ThreeD:
         else:
             print("Since no data file has been loaded, the time & bounds cannot be displayed.")
 
-        plotter.set_background('black')
+        plotter.set_background(self.dict_dft["background_colour"])
 
 
         self.save_camera_settings(plotter, screenshot)

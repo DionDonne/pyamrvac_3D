@@ -1,14 +1,14 @@
 {
     "1.#################################": "data",
 
-    "xmin": -3.0,
-    "xmax":  3.0,
+    "xmin":  "min",
+    "xmax":  "max",
 
-    "ymin": 0.0,
-    "ymax": 15.0,
+    "ymin": 4.90,
+    "ymax": 5.1,
 
-    "zmin": -6.0,
-    "zmax":  6.0,
+    "zmin": -0.2,
+    "zmax":  0.2,
 
     "2.#################################": "visualisation",
 
@@ -20,6 +20,7 @@
     "textbox_font_size": 60.0,
     "textbox_format": "Time (min): {0:5.1f}",
     "time_factor":"60.0",
+    "background_colour":"black",
 
     "cmap_volume": "inferno",
     "cmap_slice": "viridis",
@@ -27,23 +28,24 @@
 
     "n_slices": 1,
     "slice_coordinate_plane": [[0.0, 1.0, 0.0], [1.0, 0.0, 0.0], [0.0, 0.0, 1.0]],
-    "slice_origin": [[0.0, 0.001, 0.0], [0.0, 0.001, 0.0], [0.0, 0.001, 0.0]],
+    "slice_origin": [[0.0, 5.001, 0.0], [0.0, 0.001, 0.0], [0.0, 0.001, 0.0]],
     "slice_offset": "True",
 
     "tube_radius": 0.05,
     "opacity_streamlines": 1.0,
-    "opacity_volume": 0.75,
-    "opacity_slice": 0.75,
+    "opacity_volume": 1.0,
+    "opacity_slice": 1.0,
     "lighting_volume": "False",
     "lighting_streamlines": "False",
     "lighting_slice": "False",
 
 
     "show_grid": "False",
-    "wireframe_vl": "False",
+    "wireframe_vl": "True",
     "wireframe_slice": "False",
     "wireframe_color": "white",
 
+    "colorbar_slice" : "True",
     "colorbar_volume": "True",
     "colorbar_streamlines": "True",
     "colorbar_volume_interactive": "False",
@@ -61,7 +63,7 @@
     "colorbar_vertical": "False",
     "colorbar_outline": "False",
     "colorbar_slice_label_format": "%.2f",
-    "colorbar_volume_label_format": "%.2f",
+    "colorbar_volume_label_format": "%.3f",
     "colorbar_streamlines_label_format": "%.2f",
     "colorbar_font": "times",
     "colorbar_width": 0.25,

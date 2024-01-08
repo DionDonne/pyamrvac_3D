@@ -156,58 +156,146 @@ class Quant:
         unit_area   = unit_length**2
 
         data[0, 0]     = self.dat.getTime()
+
         for i, coordinate in enumerate(coordinates):
 
+            # We are only interested in the xz-planes 
+            if coordinate != "y": continue
+
             # Use correct coordinates to calculate surface element of each plane
-            area_elements = ["dx", "dy", "dz"]
-            popped_dx     = 'd{0:s}'.format(coordinate)
-            area_elements.remove(popped_dx)
-            dx1, dx2      = area_elements
-            uniform       = False
+            area_elements   = ["dx", "dy", "dz"]
+            axis_dx         = 'd{0:s}'.format(coordinate)
+            area_elements.remove(axis_dx)
+            dx1, dx2        = area_elements
+            uniform         = False
+            variable_m_perp = "m{0:d}".format(i + 1)
             for j, bound in enumerate(bounds[i]):
                 slice_data  = self.dat.getSliceArray(coordinate, bound, uniform, tolerance=0.01)
                 
-                variable_m_perp = "m{0:d}".format(i + 1)
-                m_perp          = slice_data[variable_m_perp] / 2.e0     # Factor 2 comes from interpolation with ghost cells (v=0 for ghostcells)
-                area            = slice_data[dx1] * slice_data[dx2]
-
-                # Trapezoidal
-                integrand       = m_perp
-                mass_rate_code  = self.trapezoidal(area, integrand, return_array = True)
-                mass_rate       = mass_rate_code * self.dat.getUnitFactor("m2") * unit_area
-
-                mask_v2_inflow  = None
-                mask_v2_outflow = None
-
-                # Min boundary
-                if j == 0: 
-                    mask_v2_inflow  = m_perp > 0.0e0
-                    mask_v2_outflow = m_perp < 0.0e0
+                # We only want rates related to condensations, not the entire plasma
+                mask_condensations = slice_data["Te"] <= 0.1
+                mask_condensations = mask_condensations
                 
-                # Max boundary
-                else: 
-                    mask_v2_inflow    = m_perp < 0.0e0
-                    mask_v2_outflow   = m_perp > 0.0e0
+                if any(mask_condensations):
+                    # slice_data is not perfectly at the y=c0 plane so we interpolate
+                    axis            = i
+                    m_perp          = self.interpolate_slice(variable_m_perp, coordinate, axis, axis_dx, bound, slice_data, mask=mask_condensations)
 
-                mass_rate_replenish = +np.abs(np.sum(mass_rate[mask_v2_inflow]))
+                    area            = np.array(slice_data[dx1][mask_condensations] * slice_data[dx2][mask_condensations])
 
-                # For the outflow rate, we want the mass drainage rate of the condensations, not the entire plasma
-                mask_condensations  = slice_data["Te"] <= 0.1
-                mask_prom_drain     = np.logical_and(mask_condensations, mask_v2_outflow)
-                mass_rate_drained   = -np.abs(np.sum(mass_rate[mask_prom_drain]))
+                    # Trapezoidal
+                    integrand       = np.array(m_perp)
+                    mass_rate_code  = self.trapezoidal(area, integrand, return_array = True)
+                    mass_rate       = mass_rate_code * self.dat.getUnitFactor("m2") 
+
+                    mask_v2_inflow  = None
+                    mask_v2_outflow = None
+
+                    # Min boundary
+                    if j == 0: 
+                        mask_v2_inflow  = m_perp > 0.0e0
+                        mask_v2_outflow = m_perp < 0.0e0
+                    
+                    # Max boundary
+                    else: 
+                        mask_v2_inflow  = m_perp < 0.0e0
+                        mask_v2_outflow = m_perp > 0.0e0
+
+                    mass_rate_replenish = +np.abs(np.sum(mass_rate[mask_v2_inflow]))
+
+                    mass_rate_drained   = -np.abs(np.sum(mass_rate[mask_v2_outflow]))
 
 
-                data[0, (4*i) + 2*j + 1:(4*i) + 2*j + 3]  = np.array([mass_rate_replenish, mass_rate_drained])
-        
+                    data[0, (4*i) + 2*j + 1:(4*i) + 2*j + 3]  = np.array([mass_rate_replenish, mass_rate_drained])
+            
         return data
     
-    def rhoGhostCells(self, y):
-        Ls = 49.491966515384966
-        return np.exp(-y / Ls)
+    def interpolate_slice(self, variable_name, coordinate_name, axis_int, axis_dx_name, bound, slice_data, mask=None, tolerance=0.001):
+        data        = slice_data
+        N           = len(data[variable_name][mask])
+        unit_length = float(self.dat.ds.length_unit)
+        bound      *= unit_length
+
+        # The return object
+        interpolated_data  = np.zeros(N)
+
+        # Currently, only works for the xz-plane
+        if coordinate_name != "y": 
+            eh.Error().notImplemented()
+            
+        for index in range(N):
+            x  = float(data["x"][mask][index]) 
+            y  = float(data["y"][mask][index]) 
+            z  = float(data["z"][mask][index]) 
+
+            # We are looking for nearby neighbours so we must be within the bounds of the neeighbouring cell
+            # Hence, the added tolerance to overshoot
+            dy   = (1.0 + tolerance) * float(data[axis_dx_name][mask][index]) / 2.
+            ymin, ymax = self.dat.getBoundariesGrid()[1]
+
+            r0   = np.array([x, max(ymin, y - dy), z]) / unit_length
+            r1   = np.array([x, y     , z])            / unit_length
+            r2   = np.array([x, min(ymax, y + dy), z]) / unit_length
+
+            interpolated_value = data[variable_name][mask][index]
+            diff = np.abs(y - bound) / bound
+
+            if  diff >= tolerance:
+                ray = np.zeros((2, 4))
+                point1 = None
+                point2 = None
+
+                # Due to some unknown reason, yt sometimes returns an empty array for specific coordinates. 
+                # The solution is to displace the y-coordinate by a tiny amount to find another cell
+                failed = False
+                try:
+                    if y > bound:
+                        point1     = self.dat.ds.point(r0) 
+                        point2     = self.dat.ds.point(r1) 
+                    elif y < bound:
+                        point1     = self.dat.ds.point(r1) 
+                        point2     = self.dat.ds.point(r2) 
+
+                    ray[0, :]  = np.array([point1["x"][0],  point1["y"][0], point1["z"][0], point1[variable_name][0]])
+                    ray[1, :]  = np.array([point2["x"][0],  point2["y"][0], point2["z"][0], point2[variable_name][0]])
+
+                except IndexError:
+                    if y > bound:
+                        r0        -= tolerance 
+                        point1     = self.dat.ds.point(r0) 
+                        point2     = self.dat.ds.point(r1) 
+                    elif y < bound:
+                        r2        += tolerance 
+                        point1     = self.dat.ds.point(r1) 
+                        point2     = self.dat.ds.point(r2) 
+
+                    ray[0, :]  = np.array([point1["x"][0],  point1["y"][0], point1["z"][0], point1[variable_name][0]])
+                    ray[1, :]  = np.array([point2["x"][0],  point2["y"][0], point2["z"][0], point2[variable_name][0]])
+                
+                interpolated_value = self.interpolate(ray, axis_int, bound)
+
+            interpolated_data[index] = interpolated_value
+
+        return interpolated_data
+
+
+    def interpolate(self, ray_data, axis_int, x_val):
+        # Remember the parametrisation of a straight line: y = a * x + y0
+        # with a = (y1 - y0) / (x1 - x0)
+        x0, x1  = ray_data[:, axis_int]
+        y0, y1  = ray_data[:, -1]
+        delta_y = y1 - y0
+        delta_x = x1 - x0
+        a       = delta_y / delta_x
+
+        value   = a * (x_val - x0) + y0
+
+        return value
 
     def calcRay(self, r0, r1):
         ray_obj     = self.dat.ds.ray(r0, r1)
         variables   = self.dat.getAllFields()
+
         n_variables = len(variables)
         n_points    = len(ray_obj["x"])
         data        = np.zeros(shape=(n_points, n_variables))
@@ -219,7 +307,8 @@ class Quant:
         x0 = r0[0] * float(self.dat.ds.length_unit)
         y0 = r0[1] * float(self.dat.ds.length_unit)
         z0 = r0[2] * float(self.dat.ds.length_unit)
-        x  = np.array(ray_obj["x"], dtype=float)
+
+        x  = np.array(ray_obj["x"], dtype=float) 
         y  = np.array(ray_obj["y"], dtype=float)
         z  = np.array(ray_obj["z"], dtype=float)
         s  = np.sqrt( (x - x0)**2 + (y - y0)**2 + (z - z0)**2)
