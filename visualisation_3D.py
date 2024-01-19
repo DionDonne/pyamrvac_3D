@@ -243,7 +243,7 @@ class ThreeD:
                                     font_family=self.dict_dft["colorbar_font"],
                                     color=self.dict_dft["colorbar_color"],
                                     title_font_size=self.dict_dft["colorbar_title_font_size"],
-                                    label_font_size=self.dict_dft["colorbar_title_font_size"],
+                                    label_font_size=self.dict_dft["colorbar_label_font_size"],
                                     outline=self.dict_dft["colorbar_outline"], 
                                     fmt=self.dict_dft["colorbar_slice_label_format"], 
                                     width=self.dict_dft["colorbar_width"],
@@ -287,7 +287,7 @@ class ThreeD:
                                     vertical=self.dict_dft["colorbar_vertical"],
                                     color=self.dict_dft["colorbar_color"],
                                     title_font_size=self.dict_dft["colorbar_title_font_size"],
-                                    label_font_size=self.dict_dft["colorbar_title_font_size"],
+                                    label_font_size=self.dict_dft["colorbar_label_font_size"],
                                     outline=self.dict_dft["colorbar_outline"], 
                                     font_family=self.dict_dft["colorbar_font"],
                                     fmt=self.dict_dft["colorbar_volume_label_format"], 
@@ -325,7 +325,7 @@ class ThreeD:
                                         vertical=self.dict_dft["colorbar_vertical"],
                                         color=self.dict_dft["colorbar_color"],
                                         title_font_size=self.dict_dft["colorbar_title_font_size"],
-                                        label_font_size=self.dict_dft["colorbar_title_font_size"],
+                                        label_font_size=self.dict_dft["colorbar_label_font_size"],
                                         outline=self.dict_dft["colorbar_outline"], 
                                         font_family=self.dict_dft["colorbar_font"],
                                         fmt=self.dict_dft["colorbar_streamlines_label_format"], 
@@ -370,6 +370,11 @@ class ThreeD:
                                       shaft_radius=0.2 / length,
                                       scale=length)
                 plotter.add_mesh(arrow_mesh)
+
+        if self.dict_dft["show_grid"]:
+                plotter.show_bounds(font_size=50, axes_ranges=[-20.0, 20., 0, 35, -100, 100], 
+                                    xtitle="x [Mm]", ytitle="y [Mm]", ztitle="z [Mm]", font_family=self.dict_dft["colorbar_font"], color=self.dict_dft["textbox_color"])
+            
 
         if self.dict_arg["dat_loaded"]:
             bounds = self.dat.getBoundariesCuttedGrid()

@@ -1,14 +1,14 @@
 {
     "1.#################################": "data",
 
-    "xmin": "min",
-    "xmax": "max",
+    "xmin":  "min",
+    "xmax":  "max",
 
     "ymin":  0.0,
     "ymax":  35.0,
 
-    "zmin": "min",
-    "zmax": "max",
+    "zmin":  "min",
+    "zmax":  "max",
 
     "2.#################################": "visualisation",
 
@@ -23,7 +23,7 @@
     "background_colour":"black",
 
     "cmap_volume": "inferno",
-    "cmap_slice": "viridis",
+    "cmap_slice": "Spectral",
     "cmap_streamlines": "coolwarm",
 
     "n_slices": 1,
@@ -33,15 +33,15 @@
 
     "tube_radius": 0.05,
     "opacity_streamlines": 1.0,
-    "opacity_volume": 1.0,
-    "opacity_slice": 1.0,
+    "opacity_volume": "linear_r",
+    "opacity_slice": 0.75,
     "lighting_volume": "False",
     "lighting_streamlines": "False",
     "lighting_slice": "False",
 
 
-    "show_grid": "False",
-    "wireframe_vl": "True",
+    "show_grid": "True",
+    "wireframe_vl": "False",
     "wireframe_slice": "False",
     "wireframe_color": "white",
 
@@ -63,7 +63,7 @@
     "colorbar_vertical": "False",
     "colorbar_outline": "False",
     "colorbar_slice_label_format": "%.2f",
-    "colorbar_volume_label_format": "%.3f",
+    "colorbar_volume_label_format": "%.2f",
     "colorbar_streamlines_label_format": "%.2f",
     "colorbar_font": "times",
     "colorbar_width": 0.25,

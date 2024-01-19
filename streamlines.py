@@ -193,8 +193,12 @@ class Streamlines:
             x_seed, y_seed, z_seed  = vertices[data_index, :]
 
             n_points = 0
+
             if i < n_lines - 1: n_points = data_index_array[i + 1] - data_index
             else: n_points = len(data_dict_sl[variables[0]]) - data_index
+            
+            # If less than 1 point, skip to the next field line
+            if n_points < 1: continue
 
             # Additional variables
             ds      = 200.0 / 300.0 * 2**(-4)
@@ -202,16 +206,29 @@ class Streamlines:
 
             index_loc_min = None 
             if n_points > 1:
-                y_grad        = np.gradient(y)
-                index_loc_min = np.logical_and(y_grad <= 0.0, np.roll(y_grad, -1) >= 0.0)
+                y_grad          = np.gradient(y)
+                index_loc_min   = np.logical_and(y_grad <= 0.0, np.roll(y_grad, -1) >= 0.0)
+
+            
 
             # Constraints
-            constraint1             = np.min(data_dict_sl["Te"][data_index: data_index + n_points]) < 0.1
-            constraint2             = True#(n_points > int(160. / ds)) #and (n_points > int(100. / ds))
-            constraint3  =  False
+            constraint1         = np.min(data_dict_sl["Te"][data_index: data_index + n_points]) <= 0.1
+            constraint2         = True
+            constraint3         = False
+ 
+            # Horizontal velocity
+#            if constraint1:
+#                mask_prom       = data_dict_sl["Te"][data_index: data_index + n_points] <= 0.1
+#                v1_masked       = data_dict_sl["v1"][data_index: data_index + n_points][mask_prom]
+#                v3_masked       = data_dict_sl["v3"][data_index: data_index + n_points][mask_prom]
+#        
+#                v_horizontal    = np.sqrt(v1_masked**2 + v3_masked**2)
+#                if np.max(v_horizontal) > 0.6: constraint2 = True
+
+            # Dip/Non-dipped Criterion
             if index_loc_min is not None: 
                 if constraint1 and constraint2:
-                    constraint3 = any(index_loc_min[1:-1]) 
+                    constraint3 = not any(index_loc_min[1:-1]) 
 
             if constraint1 and constraint2 and constraint3:
                 line_array      = np.arange(pointer_data - 1, pointer_data + n_points, dtype=int)
