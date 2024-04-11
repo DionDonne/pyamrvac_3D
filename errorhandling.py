@@ -169,3 +169,7 @@ class Error:
     def datNotLoaded(self):
         th.Text("Error: Cannot quantity or plot volume/slice if dat file is not loaded.")
         sys.exit()
+
+    def wrongVectorScalar(self):
+        th.Text("Error: Vector scalar can only take the values 'v' and 'b'.")
+        sys.exit()

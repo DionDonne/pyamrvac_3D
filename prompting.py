@@ -13,6 +13,7 @@ class Order:
         self.plot_volume                = False
         self.plot_streamlines           = False
         self.plot_slice                 = False
+        self.plot_vector                = False
         self.screenshot                 = None
         self.path                       = ""
         self.volume_scalar              = "density"
@@ -33,6 +34,7 @@ class Order:
         # (see func dp.pointToCell()), give it a standard value.
         self.vlim                       = ["min", "max"]  
         self.visrays                    = None    
+        self.vector_scalar              = ""
         
         # Quantification
         self.quantify                   = False
@@ -58,17 +60,18 @@ class Order:
             plot_streamlines    = True
             vsc                 = "Te"
             ssc                 ="Te"
-            path                = r"/volume2/scratch/diond/amrvac/tests/levitation_condensation_3D/final_better_refinement/data/"
+            path                = r"/volume2/scratch/diond/amrvac/tests/twist/data/run1"
             #path                = r"~/Downloads/"
-            index               = "55"
-            sclim               = "0.0:1.8"
+            index               = "299"
+            slclim               = "0:0.08"
             vlim                = "0.:2.0"
             vclim               = "0.:1.8"
             np                  = 1
             ss                  = "ky_blob_2"
-            slice_scalar        = "m1"
+            slice_scalar        = "v"
             amr_level           = 1
             visrays             = "ycenter"
+            vector_scalar       = "v"
 
             # Debugging quantisation
             dt  = 'dt'
@@ -78,7 +81,8 @@ class Order:
             re  = "[1., 1., 2.]"
             wm  = 'a'
 
-            argv = ["python ", "-p", path, '-v', '--index', "380", "--filter_streamlines", "--ssc", ssc, "--no_dat"]
+            argv = ["python ", "-p", path, '-v', '--index', index, "--vector_scalar", vector_scalar, 
+            "--slice_scalar", slice_scalar, "--slclim", slclim]
             print(argv)
             self.readCommand(argv[1:])
 
@@ -120,6 +124,8 @@ class Order:
             if self.vlim != ["min", "max"]: self.vlim = self.reformatRanges(self.vlim, float, "vlim")
 
             if (self.amr_level != -1) and (self.amr_level < 1): eh.Error().AMRLevelNotInt()
+
+            if (self.vector_scalar.lower() not in ["", "v", "b"]): eh.Error().wrongVectorScalar()
 
         if self.quantify:
 
@@ -210,7 +216,7 @@ class Order:
                                                        "vl", "vsc=", "ssc=", "index=", "sclim=",
                                                        "vlim=", "vclim=", "slclim=", "np=", "slice","slice_scalar=",
                                                         "dt=", "qsc=", "ray=", "rs=", "re=", "wm=", "ruler",
-                                                        "filter_streamlines", "visrays=", "no_dat"])
+                                                        "filter_streamlines", "visrays=", "no_dat", "vector_scalar="])
 
         except getopt.GetoptError as err:
             print()
@@ -318,6 +324,10 @@ class Order:
             elif o == "--no_dat":
                 self.dat_loaded             = False
 
+            elif o == "--vector_scalar":
+                self.vector_scalar          = str(a)
+                self.plot_vector            = True
+
             else:
                 assert False, "unhandled option"
 
@@ -364,6 +374,7 @@ class Order:
         prefix18    = "     (optional)   --filter_streamlines: "
         prefix19    = "     (optional)              --visrays: "
         prefix20    = "     (optional)               --no_dat: "
+        prefix21    = "     (optional)        --vector_scalar: "
 
         message0    = "path of the directory."
         message1    = "flag to enable the visualisation the data"
@@ -386,17 +397,18 @@ class Order:
         message18   = "if given, streamlines will be filtered according to the function filter() in the streamlines.py file."
         message19   = "visualises the provided rays. Multiple rays can be provided in the following for: --visrays 'ray1 ray2'. Note that the rays should first be defined before it can be visualised."
         message20   = "if provided, dat files are not loaded in order to visualise streamlines. Note that this will disable visualisation features that a require a dat file."
+        message21   = "if provided, a (projected) vector plot will be made in the slice plane (defined in the defaultSettings.json). Note that in the current version this is only applicable a horizontal plot."
 
-        th.Text(message0, prefix=prefix0)
-        th.Text(message1, prefix=prefix1)
-        th.Text(message2, prefix=prefix2)
-        th.Text(message3, prefix=prefix3)
-        th.Text(message4, prefix=prefix4)
-        th.Text(message5, prefix=prefix5)
-        th.Text(message6, prefix=prefix6)
-        th.Text(message7, prefix=prefix7)
-        th.Text(message8, prefix=prefix8)
-        th.Text(message9, prefix=prefix9)
+        th.Text( message0, prefix= prefix0)
+        th.Text( message1, prefix= prefix1)
+        th.Text( message2, prefix= prefix2)
+        th.Text( message3, prefix= prefix3)
+        th.Text( message4, prefix= prefix4)
+        th.Text( message5, prefix= prefix5)
+        th.Text( message6, prefix= prefix6)
+        th.Text( message7, prefix= prefix7)
+        th.Text( message8, prefix= prefix8)
+        th.Text( message9, prefix= prefix9)
         th.Text(message10, prefix=prefix10)
         th.Text(message11, prefix=prefix11)
         th.Text(message12, prefix=prefix12)
@@ -408,6 +420,7 @@ class Order:
         th.Text(message18, prefix=prefix18)
         th.Text(message19, prefix=prefix19)
         th.Text(message20, prefix=prefix20)
+        th.Text(message21, prefix=prefix21)
 
         print()
 
@@ -456,6 +469,7 @@ class Order:
         dictionary["visualise"]                 = self.visualise
         dictionary["plot_volume"]               = self.plot_volume  
         dictionary["plot_streamlines"]          = self.plot_streamlines
+        dictionary["plot_vector"]               = self.plot_vector
         dictionary["screenshot"]                = self.screenshot
         dictionary["path"]                      = self.path
         dictionary["volume_scalar"]             = self.volume_scalar
@@ -473,6 +487,7 @@ class Order:
         dictionary['ruler']                     = self.ruler
         dictionary["filter_streamlines"]        = self.filter_streamlines
         dictionary["visrays"]                   = self.visrays
+        dictionary["vector_scalar"]             = self.vector_scalar
 
         # Quantification
         dictionary["quantify"]                  = self.quantify

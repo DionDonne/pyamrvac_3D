@@ -1,5 +1,6 @@
 import os 
 import json
+import errorhandling as eh
 
 class JSON:
     def __init__(self, file_path):
@@ -15,5 +16,7 @@ class JSON:
         for keys, values in json_file.items():
             if values == "True":    json_file[keys] = True
             elif values == "False": json_file[keys] = False
+            elif values == "None":  json_file[keys] = None
+            else: pass
 
         self.json_dict = json_file

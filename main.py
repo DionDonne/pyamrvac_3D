@@ -206,7 +206,7 @@ def animate(start_number=0):
                                             "-i", "{0:s}".format(images_path_format), 
                                             "-filter_complex", "scale=2560:1600", 
                                             "-c:v",  "libx265",  
-                                            "-b:v", "16000k", 
+                                            "-b:v", "4000k", 
                                             "-tag:v", "hvc1", 
                                             "-pix_fmt", "p010le", 
                                             "{0:s}".format(animation_path), 

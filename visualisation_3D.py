@@ -18,6 +18,7 @@ class ThreeD:
     def __init__(self, pathObject, dat, dict_arguments, default_settings, index=-1, quant=None):
         self.mesh_sl        = None
         self.mesh_vl        = None
+        self.mesh_vector    = None
         self.dat            = dat
         self.pathObject     = pathObject
         self.dict_arg       = dict_arguments
@@ -53,15 +54,32 @@ class ThreeD:
             print("Creating the slices.")
             self.createSlice()
 
+        if self.dict_arg["plot_vector"]:
+            print("Creating the vectors.")
+            self.createVector()
 
     # Create a poly data mesh for streamlines based on their txt files
     def createPolyDataMesh(self, overwrite_mesh=True):
-        slData                          = sl.Streamlines(self.pathObject, self.index)
+        slData                          = sl.Streamlines(self.pathObject, self.index, self.dict_dft)
         vertices, lines, data_dict_sl   = slData.retrieveStreamLines()
         mesh_sl                         = None
 
         # Let user add custom variables
         slData.addCustomVariables(data_dict_sl)
+
+        # Warn about certain seedpoints being deselected
+        x_range = self.dict_dft["x_range_seeds"]
+        y_range = self.dict_dft["y_range_seeds"]
+        z_range = self.dict_dft["z_range_seeds"]
+        if x_range is not None: 
+            print("Only seeds within the x-range [{0:.1f}, {1:.1f}] will be selected. To disable, set x_range_seeds in the defaultSettings.json to 'None'".format(*x_range))
+            x_min, x_max = x_range
+        if y_range is not None: 
+            print("Only seeds within the y-range [{0:.1f}, {1:.1f}] will be selected. To disable, set y_range_seeds in the defaultSettings.json to 'None'".format(*y_range))
+            y_min, y_max = y_range
+        if z_range is not None: 
+            print("Only seeds within the z-range [{0:.1f}, {1:.1f}] will be selected. To disable, set z_range_seeds in the defaultSettings.json to 'None'".format(*z_range))
+            z_min, z_max = z_range
 
         if self.dict_arg["filter_streamlines"]:
             vertices, lines, data_dict_sl = slData.filter(vertices, lines, data_dict_sl)
@@ -108,11 +126,20 @@ class ThreeD:
             celltypes[:]        = pv.CellType.HEXAHEDRON
             mesh                = pv.UnstructuredGrid(cell_references, celltypes, corners)
             
-            scalar              = ""
-            if rendering_type == "volume": scalar = self.dict_arg["volume_scalar"]
-            elif rendering_type == "slice": scalar = self.dict_arg["slice_scalar"]
+            scalars             = set()
+            if rendering_type == "volume": 
+                scalars.add(self.dict_arg["volume_scalar"])
+            elif rendering_type == "slice": 
+                scalars.add(self.dict_arg["slice_scalar"])
 
-            mesh[scalar] = np.array(ad[scalar]) 
+            # Extra variables should be added for vector
+            if self.dict_arg["plot_vector"]: 
+                vector_scalar_format = self.dict_arg["vector_scalar"] + "{0:d}"
+                scalars.add(vector_scalar_format.format(1))
+                scalars.add(vector_scalar_format.format(3))
+
+            for scalar in scalars:
+                mesh[scalar] = np.array(ad[scalar]) 
 
             if overwrite_mesh: 
                 if rendering_type == "volume": self.mesh_vl  = mesh
@@ -136,6 +163,8 @@ class ThreeD:
         return mesh
 
     # Create slice object(s) of the data from default settings
+    # Arguments are
+    # -- rendering_type (str): whether 'slice' or 'vector' is processed
     def createSlice(self):
         if not self.sliceOriginInDomain(): eh.Error().sliceOriginNotInDomain()
 
@@ -168,6 +197,29 @@ class ThreeD:
         self.slices = slices
 
 
+    # Currently, only vectors in a slice are allowed
+    def createVector(self):
+        if self.slices is None: self.createSlice()
+
+        vectors = []
+
+        for slice_obj in self.slices:
+            vector_scalar_format = self.dict_arg["vector_scalar"] + "{0:d}"
+            vector1              = slice_obj[vector_scalar_format.format(1)]
+            vector2              = np.zeros_like(vector1)
+            vector3              = slice_obj[vector_scalar_format.format(3)]
+
+            vector_in_slice      = np.vstack(
+                                     (
+                                             vector1,
+                                             vector2,
+                                             vector3
+                                     )
+                                  ).T
+
+            slice_obj["vectors"] = vector_in_slice
+            slice_obj["norm"]    = np.sqrt(vector1**2 + vector2**2 + vector3**2)
+            slice_obj.set_active_vectors("vectors")
 
     # Add scalar fields to mesh
     # Arguments are:
@@ -257,6 +309,7 @@ class ThreeD:
                     if self.dict_arg["slclim"] is not None: clim = self.dict_arg["slclim"]
 
                     plotter.add_mesh(slice, 
+                                     scalars=self.dict_arg["slice_scalar"],
                                      clim=clim,
                                      cmap=self.dict_dft["cmap_slice"],
                                      scalar_bar_args=slice_bar_dict,
@@ -276,6 +329,16 @@ class ThreeD:
 
             except:
                 eh.Error().errorNotHandled()
+
+        if self.dict_arg["plot_vector"]:
+            for slice in self.slices:
+                arrows            = slice.glyph( orient="vectors",
+                                                scale="norm", 
+                                                factor=self.dict_dft["factor_vector"],
+                                                tolerance=self.dict_dft["tolerance_vector"])
+                plotter.add_mesh(arrows,
+                                    color=self.dict_dft["color_vector"],
+                                    lighting=self.dict_dft["lighting_vector"])
 
         # Plot the volume 
         if (self.dict_arg["plot_volume"]) and (self.mesh_vl is not None):
@@ -340,9 +403,8 @@ class ThreeD:
             tubes_clipped = self.mesh_sl.tube(radius=self.dict_dft["tube_radius"])
 
             # Clip according to bounds of user
-            if self.dict_arg["dat_loaded"]:
-                user_bounds    = self.dat.getBoundariesCuttedGrid().flatten() / self.dat.ds.length_unit
-                tubes_clipped  = tubes_clipped.clip_box(user_bounds, invert=False)
+            user_bounds    = self.getConfinedBoundaries().flatten()
+            tubes_clipped  = tubes_clipped.clip_box(user_bounds, invert=False)
 
 
             if tubes_clipped.n_cells != 0:
@@ -548,3 +610,30 @@ class ThreeD:
                     break
 
         return inDomain
+
+    # Returns the physical boundaries of the cutted grid
+    def getConfinedBoundaries(self):
+        user_bounds_lower = np.array([self.dict_dft["xmin"], self.dict_dft["ymin"], self.dict_dft["zmin"]])
+        user_bounds_upper = np.array([self.dict_dft["xmax"], self.dict_dft["ymax"], self.dict_dft["zmax"]])
+        lower_bounds      = np.array(self.mesh_sl.bounds[0::2])
+        upper_bounds      = np.array(self.mesh_sl.bounds[1::2])
+        boundaries        = np.zeros((3, 2))
+
+        if user_bounds_lower[0] != "min": 
+            lower_bounds[0] = float(user_bounds_lower[0]) 
+        if user_bounds_lower[1] != "min": 
+            lower_bounds[1] = float(user_bounds_lower[1]) 
+        if user_bounds_lower[2] != "min": 
+            lower_bounds[2] = float(user_bounds_lower[2]) 
+
+        if user_bounds_upper[0] != "max": 
+            upper_bounds[0] = float(user_bounds_upper[0]) 
+        if user_bounds_upper[1] != "max": 
+            upper_bounds[1] = float(user_bounds_upper[1]) 
+        if user_bounds_upper[2] != "max": 
+            upper_bounds[2] = float(user_bounds_upper[2]) 
+
+        boundaries[:, 0] = lower_bounds
+        boundaries[:, 1] = upper_bounds
+
+        return boundaries

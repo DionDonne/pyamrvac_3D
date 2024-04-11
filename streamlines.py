@@ -1,13 +1,9 @@
 import numpy as np
-
-x_range_seeds  = None
-y_range_seeds  = [0., 30.]
-z_range_seeds  = None #[-25., 25.]
-
 class Streamlines:
-    def __init__(self, pathObject, index):
+    def __init__(self, pathObject, index, dict_dft):
         self.pathObject = pathObject
         self.index      = index
+        self.dict_dft   = dict_dft
 
     def loadStreamlineData(self):
         files    = self.pathObject.getFileFromIndex(self.index)
@@ -34,13 +30,14 @@ class Streamlines:
     def retrieveStreamLines(self):
         streamlines_file, summary_file, data_header = self.loadStreamlineData()        
 
-        return self.streamlineToPolyData(streamlines_file, summary_file, data_header, 
-                                    x_range=x_range_seeds, y_range=y_range_seeds, 
-                                    z_range=z_range_seeds)
+        return self.streamlineToPolyData(streamlines_file, summary_file, data_header)
 
 
-    def streamlineToPolyData(self, data, summary, data_header, x_range=None, y_range=None,
-                                 z_range=None):
+    def streamlineToPolyData(self, data, summary, data_header):
+        x_range = self.dict_dft["x_range_seeds"]
+        y_range = self.dict_dft["y_range_seeds"]
+        z_range = self.dict_dft["z_range_seeds"]
+
         # Summary indices is used to define the pointer_data variable
         n_points_array, summary_indices  = self.findSeeds(data, summary, x_range, y_range, z_range)
         n_all_points                     = int(np.sum(n_points_array))
@@ -83,7 +80,7 @@ class Streamlines:
 
     # Find seeds of each streamline based on whether their coordinates lie within a user-defined range. Streamlines with seedpoints
     # outside these ranges or if these lines contain zero points, remove their reference.
-    def findSeeds(self, data, summary, x_range=None, y_range=None, z_range=None):
+    def findSeeds(self, data, summary, x_range, y_range, z_range):
         # Gives the indices of all seeds in the 'data'-array
         all_seeds               = [np.sum(summary[0:i, 1]) for i in range(len(summary))]
         all_seeds               = np.array(all_seeds, dtype=int)
@@ -95,9 +92,12 @@ class Streamlines:
         y_min, y_max = 0., 0.
         z_min, z_max = 0., 0.
 
-        if x_range is not None: x_min, x_max = x_range
-        if y_range is not None: y_min, y_max = y_range
-        if z_range is not None: z_min, z_max = z_range
+        if x_range is not None: 
+            x_min, x_max = x_range
+        if y_range is not None: 
+            y_min, y_max = y_range
+        if z_range is not None: 
+            z_min, z_max = z_range
 
         for j in range(len(all_seeds)):
             streamline_index = all_seeds[j]
@@ -124,17 +124,25 @@ class Streamlines:
 
 
     # Find the starting indices of each line's data in the 'data_dict' dictionary (or the indices of the seedpoints)
-    def dissectDataDict(self, x_range=None, y_range=None, z_range=None):
+    def dissectDataDict(self):
+        x_range = self.dict_dft["x_range_seeds"]
+        y_range = self.dict_dft["y_range_seeds"]
+        z_range = self.dict_dft["z_range_seeds"]
         streamlines_file, summary_file, data_header = self.loadStreamlineData()
-        n_points_array, data_indices                = self.findSeeds(streamlines_file, summary_file, x_range, y_range, z_range)
+        n_points_array, seeds_summary_indices       = self.findSeeds(streamlines_file, summary_file, x_range, y_range, z_range)
 
-        n_lines                                     = len(data_indices)
-        data_seeds_indices                          = [np.sum(summary_file[0:i, 1]) for i in range(n_lines)]
+        n_lines                                     = len(seeds_summary_indices)
+        data_seeds_indices                          = []
+        for i in range(n_lines):
+            summary_index                           = seeds_summary_indices[i]
+
+            pointer_data                            = int(np.sum(summary_file[0:summary_index, 1]))
+            data_seeds_indices.append(pointer_data)
 
         return np.array(data_seeds_indices, dtype=int)
 
     # Find the starting indices of each line in the 'lines' array (the indices of a line's total number of points)
-    def dissectLinesArray(self, x_range=None, y_range=None, z_range=None):
+    def dissectLinesArray(self):
         data_seeds_indices                          = self.dissectDataDict()
 
         n_lines                                     = len(data_seeds_indices)
@@ -189,46 +197,21 @@ class Streamlines:
         pointer_data                = 0
         for i in range(n_lines):
             # Data_dict and vertices have the same indexing
-            data_index              = data_index_array[i]
+            data_index              = data_index_array[i] - data_index_array[0]
             x_seed, y_seed, z_seed  = vertices[data_index, :]
 
             n_points = 0
 
-            if i < n_lines - 1: n_points = data_index_array[i + 1] - data_index
+            if i < n_lines - 1: n_points = data_index_array[i + 1] - data_index_array[i]
             else: n_points = len(data_dict_sl[variables[0]]) - data_index
             
             # If less than 1 point, skip to the next field line
             if n_points < 1: continue
 
-            # Additional variables
-            ds      = 200.0 / 300.0 * 2**(-4)
-            y       = vertices[data_index: data_index + n_points, 1]
-
-            index_loc_min = None 
-            if n_points > 1:
-                y_grad          = np.gradient(y)
-                index_loc_min   = np.logical_and(y_grad <= 0.0, np.roll(y_grad, -1) >= 0.0)
-
-            
-
             # Constraints
-            constraint1         = np.min(data_dict_sl["Te"][data_index: data_index + n_points]) <= 0.1
-            constraint2         = True
-            constraint3         = False
- 
-            # Horizontal velocity
-#            if constraint1:
-#                mask_prom       = data_dict_sl["Te"][data_index: data_index + n_points] <= 0.1
-#                v1_masked       = data_dict_sl["v1"][data_index: data_index + n_points][mask_prom]
-#                v3_masked       = data_dict_sl["v3"][data_index: data_index + n_points][mask_prom]
-#        
-#                v_horizontal    = np.sqrt(v1_masked**2 + v3_masked**2)
-#                if np.max(v_horizontal) > 0.6: constraint2 = True
-
-            # Dip/Non-dipped Criterion
-            if index_loc_min is not None: 
-                if constraint1 and constraint2:
-                    constraint3 = not any(index_loc_min[1:-1]) 
+            constraint1         = True#filter_topology(vertices, data_index, n_points, "helical")
+            constraint2         = filter_condensation(data_dict_sl, data_index, n_points)
+            constraint3         = True
 
             if constraint1 and constraint2 and constraint3:
                 line_array      = np.arange(pointer_data - 1, pointer_data + n_points, dtype=int)
@@ -249,3 +232,43 @@ class Streamlines:
         return [vertices_filtered, lines_filtered, data_dict_sl_filtered]
 
 
+def filter_condensation(data_dict_sl, data_index, n_points):
+    return np.min(data_dict_sl["Te"][data_index: data_index + n_points]) <= 0.1
+
+    
+
+def filter_topology(vertices, data_index, n_points, topology):
+    # Additional variables
+    ds      = 200.0 / 300.0 * 2**(-4)
+    y       = vertices[data_index: data_index + n_points, 1]
+
+    index_loc_min = None 
+    if n_points > 1:
+        y_grad          = np.gradient(y)
+        index_loc_min   = np.logical_and(y_grad <= 0.0, np.roll(y_grad, -1) >= 0.0)
+        index_loc_min = index_loc_min[1:-1]
+        
+        if topology == "helical": return any(index_loc_min)
+        else: return not any(index_loc_min)
+
+    else:
+        return False
+
+def filter_twist(vertices, data_index, n_points):
+    x, y, z = vertices[data_index + n_points, :]
+    x0      = -10#10.0
+    z0      = 15#90.0
+    R       = 10.0
+    a       = R / 3
+    b       = R
+
+    circle1 = np.sqrt((x - x0)**2 / a**2 + (z - z0)**2 / b**2)
+    circle2 = np.sqrt((x - 10)**2 / a**2 + (z - 90)**2 / b**2)
+
+    return (circle1 <= 1) or (circle2 <= 0.1)
+
+
+def filter_b3(data_dict_sl, data_index, n_points):
+    b3min = -3.3
+    
+    return np.min(data_dict_sl["b3"][data_index: data_index + n_points]) <= b3min

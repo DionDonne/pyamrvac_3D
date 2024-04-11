@@ -192,6 +192,21 @@ class Dat:
             units="auto"
         )
 
+                # v3
+        def _v13(field, data):
+            rho = np.array(data["amrvac", "rho"])
+            v1  = np.array(data["amrvac", "m1"])  / rho
+            v3  = np.array(data["amrvac", "m3"])  / rho
+
+            return np.sqrt(v1**2 + v3**2)
+
+        self.ds.add_field(
+            name=("gas", "v13"),
+            function=_v13,
+            sampling_type="local",
+            units="auto"
+        )
+
     # Initialise class variables
     def initialiseVariables(self):
         # Check if user assigned the bounds of the system
