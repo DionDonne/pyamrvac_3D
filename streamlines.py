@@ -18,6 +18,7 @@ class Streamlines:
             data_header = f.readline()
             data_header = np.array(data_header.split())
 
+        f.close()
         return [streamlines_file, summary_file, data_header]
 
     # Retrieves the field lines from a text file. This function should be adjusted by the user
