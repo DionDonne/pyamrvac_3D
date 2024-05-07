@@ -209,10 +209,15 @@ class Streamlines:
             # If less than 1 point, skip to the next field line
             if n_points < 1: continue
 
+            if data_index + n_points == 194485:
+                print()
+
             # Constraints
             constraint1         = True#filter_topology(vertices, data_index, n_points, "helical")
-            constraint2         = filter_condensation(data_dict_sl, data_index, n_points)
+            constraint2         = filter_twist(vertices, data_index, n_points)
             constraint3         = True
+
+            
 
             if constraint1 and constraint2 and constraint3:
                 line_array      = np.arange(pointer_data - 1, pointer_data + n_points, dtype=int)
@@ -256,17 +261,19 @@ def filter_topology(vertices, data_index, n_points, topology):
         return False
 
 def filter_twist(vertices, data_index, n_points):
-    x, y, z = vertices[data_index + n_points, :]
-    x0      = -10#10.0
-    z0      = 15#90.0
+    x, y, z = vertices[data_index, :]
+
+    
+    x0      = 10.0
+    z0      = 90.0
     R       = 10.0
-    a       = R / 3
+    a       = R / np.sqrt(8)
     b       = R
 
     circle1 = np.sqrt((x - x0)**2 / a**2 + (z - z0)**2 / b**2)
-    circle2 = np.sqrt((x - 10)**2 / a**2 + (z - 90)**2 / b**2)
+    circle2 = np.sqrt((x + x0)**2 / a**2 + (z + z0)**2 / b**2)
 
-    return (circle1 <= 1) or (circle2 <= 0.1)
+    return (circle1 <= 0.2) or (circle2 <= 0.2)
 
 
 def filter_b3(data_dict_sl, data_index, n_points):

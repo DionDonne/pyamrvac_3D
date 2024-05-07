@@ -60,15 +60,15 @@ class Order:
             plot_streamlines    = True
             vsc                 = "Te"
             ssc                 ="Te"
-            path                = r"/volume2/scratch/diond/amrvac/tests/twist/data/run1"
+            path                = r"/volume2/scratch/diond/amrvac/tests/twist/data/run10"
             #path                = r"~/Downloads/"
-            index               = "299"
+            index               = "100"
             slclim               = "0:0.08"
             vlim                = "0.:2.0"
             vclim               = "0.:1.8"
             np                  = 1
             ss                  = "ky_blob_2"
-            slice_scalar        = "v"
+            slice_scalar        = "b"
             amr_level           = 1
             visrays             = "ycenter"
             vector_scalar       = "v"
@@ -81,8 +81,7 @@ class Order:
             re  = "[1., 1., 2.]"
             wm  = 'a'
 
-            argv = ["python ", "-p", path, '-v', '--index', index, "--vector_scalar", vector_scalar, 
-            "--slice_scalar", slice_scalar, "--slclim", slclim]
+            argv = ["python ", "-p", path, '-v', '--index', index, "--slice_scalar", slice_scalar, "--vector_scalar", vector_scalar]
             print(argv)
             self.readCommand(argv[1:])
 

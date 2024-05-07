@@ -282,6 +282,17 @@ class ThreeD:
             window_height   = self.dict_dft["window_height_screenshot"]
             plotter = pv.Plotter(off_screen = True,  window_size=[window_width, window_height])
 
+        # Plot vectors
+        if self.dict_arg["plot_vector"]:
+            for slice in self.slices:
+                factor = float(self.dict_dft["factor_vector"]/ np.max(self.dat.cut_ad[self.dict_arg["vector_scalar"]]))
+                arrows            = slice.glyph( orient="vectors",
+                                                scale="norm", 
+                                                factor=factor,#self.dict_dft["factor_vector"],
+                                                tolerance=self.dict_dft["tolerance_vector"])
+                plotter.add_mesh(arrows,
+                                    color=self.dict_dft["color_vector"],
+                                    lighting=self.dict_dft["lighting_vector"])
 
         # Create slices if present
         if self.dict_arg["plot_slice"]:
@@ -329,16 +340,6 @@ class ThreeD:
 
             except:
                 eh.Error().errorNotHandled()
-
-        if self.dict_arg["plot_vector"]:
-            for slice in self.slices:
-                arrows            = slice.glyph( orient="vectors",
-                                                scale="norm", 
-                                                factor=self.dict_dft["factor_vector"],
-                                                tolerance=self.dict_dft["tolerance_vector"])
-                plotter.add_mesh(arrows,
-                                    color=self.dict_dft["color_vector"],
-                                    lighting=self.dict_dft["lighting_vector"])
 
         # Plot the volume 
         if (self.dict_arg["plot_volume"]) and (self.mesh_vl is not None):
@@ -564,17 +565,19 @@ class ThreeD:
             #p.remove_scalar_bar("bvec")        
 
     def sliceOriginInDomain(self):
-        inDomain    = True
-        seeds       = self.dict_dft["slice_origin"]
-        n_slices    = self.dict_dft["n_slices"]
-        xmin        = self.dict_dft["xmin"]
-        xmax        = self.dict_dft["xmax"]
-        ymin        = self.dict_dft["ymin"]
-        ymax        = self.dict_dft["ymax"]
-        zmin        = self.dict_dft["zmin"]
-        zmax        = self.dict_dft["zmax"]
-        bounds_dft  = np.array([xmin, xmax, ymin, ymax, zmin, zmax])
-        bounds_grid = self.dat.getBoundariesCuttedGrid() 
+        inDomain        = True
+        seeds           = self.dict_dft["slice_origin"]
+        n_slices        = self.dict_dft["n_slices"]
+        xmin            = self.dict_dft["xmin"]
+        xmax            = self.dict_dft["xmax"]
+        ymin            = self.dict_dft["ymin"]
+        ymax            = self.dict_dft["ymax"]
+        zmin            = self.dict_dft["zmin"]
+        zmax            = self.dict_dft["zmax"]
+        bounds_dft_str  = np.array([xmin, xmax, ymin, ymax, zmin, zmax], dtype=str)
+        bounds_dft_flt  = np.zeros_like(bounds_dft_str, dtype=float)
+
+        bounds_grid     = self.dat.getBoundariesCuttedGrid() 
         
         if self.dat.getGeometry() == "cartesian":
             bounds_grid[:]  /=  float(self.dat.ds.length_unit)  
@@ -587,19 +590,18 @@ class ThreeD:
             bounds_grid[2, :]       = [-r_max, r_max]
 
         for k in range(3):
-            bounds_min = bounds_dft[2*k]
-            bounds_max = bounds_dft[2*k + 1] 
+            bounds_min = bounds_dft_str[2*k]
+            bounds_max = bounds_dft_str[2*k + 1] 
 
-            if bounds_min == "min": bounds_dft[2*k]     = bounds_grid[k, 0]
-            if bounds_max == "max": bounds_dft[2*k + 1] = bounds_grid[k, 1]
+            if bounds_min == "min": bounds_dft_flt[2*k]     = float(bounds_grid[k, 0])
+            if bounds_max == "max": bounds_dft_flt[2*k + 1] = float(bounds_grid[k, 1])
         
-        bounds_dft = bounds_dft.astype(float)
         for i in range(n_slices):
             seed_i = seeds[i]
 
             for j in range(3):
-                bounds_min = bounds_dft[2*j]
-                bounds_max = bounds_dft[2*j + 1]
+                bounds_min = bounds_dft_flt[2*j]
+                bounds_max = bounds_dft_flt[2*j + 1]
 
                 if seed_i[j] <= bounds_min: 
                     inDomain = False

@@ -4,8 +4,8 @@
     "xmin": "min",
     "xmax": "max",
 
-    "ymin":  0.0,
-    "ymax":  35.0,
+    "ymin": "min",
+    "ymax": "max",
 
     "zmin": "min",
     "zmax": "max",
@@ -14,7 +14,7 @@
 
     "pdf":"False",
     "show_time": "True",
-    "textbox_position": [150, 25],
+    "textbox_position": [150, 2100],
     "textbox_color": "black",
     "textbox_font": "times",
     "textbox_font_size": 60.0,
@@ -23,12 +23,12 @@
     "background_colour":"white",
 
     "cmap_volume": "inferno",
-    "cmap_slice": "viridis",
-    "cmap_streamlines": "coolwarm",
+    "cmap_slice": "Spectral",
+    "cmap_streamlines": "Greys",
 
     "n_slices": 1,
-    "slice_coordinate_plane": [[0.0, 1.0, 0.0], [1.0, 0.0, 0.0], [0.0, 0.0, 1.0]],
-    "slice_origin": [[0.0, 0.001, 0.0], [0.0, 0.001, 0.0], [0.0, 0.001, 0.0]],
+    "slice_coordinate_plane": [[0.0, 1.0, 0.0], [0.0, 1.0, 0.0], [1.0, 0.0, 0.0], [1.0, 0.0, 0.0], [0.0, 0.0, 1.0], [0.0, 0.0, 1.0]],
+    "slice_origin": [[0.0, 0.001, 0.0], [0.0, 159.99, 0.0], [-19.99, 50.0, 0.0], [19.99, 50.0, 0.0], [0.0, 10.0, -99.99], [0.0, 10.0, 99.99]],
     "slice_offset": "True",
 
     "x_range_seeds": "None",
@@ -45,7 +45,7 @@
     "lighting_vector": "False",
 
     "tolerance_vector": 0.005,
-    "factor_vector":50.0,
+    "factor_vector":5.0,
     "color_vector": "white",
 
     "show_grid": "False",
@@ -53,8 +53,8 @@
     "wireframe_slice": "False",
     "wireframe_color": "green",
 
-    "colorbar_slice" : "False",
-    "colorbar_volume": "False",
+    "colorbar_slice" : "True",
+    "colorbar_volume": "True",
     "colorbar_streamlines": "True",
     "colorbar_volume_interactive": "False",
     "colorbar_streamlines_interactive": "False",

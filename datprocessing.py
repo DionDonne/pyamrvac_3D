@@ -101,7 +101,7 @@ class Dat:
             name=("gas", "j"),
             function=_j,
             sampling_type="local",
-            units="dimensionless"
+            units="auto"
         )
 
         # Magnetic field magnitude
@@ -118,7 +118,7 @@ class Dat:
             name=("gas", "b"),
             function=_B,
             sampling_type="local",
-            units="dimensionless"
+            units="auto"
         )
 
         # Net heating
@@ -131,7 +131,7 @@ class Dat:
             name=("gas", "netheat"),
             function=_netheat,
             sampling_type="local",
-            units="dimensionless"
+            units="auto"
         )
 
         # Velocity magnitude
@@ -392,9 +392,9 @@ class Dat:
         if user_bounds_upper[2] != "max": 
             upper_bounds[2] = float(user_bounds_upper[2]) 
 
-        if self.getGeometry() == "cartesian":
-            lower_bounds[:] *= float(self.ds.length_unit) 
-            upper_bounds[:] *= float(self.ds.length_unit)
+        #if self.getGeometry() == "cartesian":
+        #    lower_bounds[:] *= float(self.ds.length_unit) 
+        #    upper_bounds[:] *= float(self.ds.length_unit)
 
         boundaries[:, 0] = lower_bounds
         boundaries[:, 1] = upper_bounds
