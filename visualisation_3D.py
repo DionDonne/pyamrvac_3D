@@ -594,7 +594,10 @@ class ThreeD:
             bounds_max = bounds_dft_str[2*k + 1] 
 
             if bounds_min == "min": bounds_dft_flt[2*k]     = float(bounds_grid[k, 0])
+            else: bounds_dft_flt[2*k] = float(bounds_min)
+
             if bounds_max == "max": bounds_dft_flt[2*k + 1] = float(bounds_grid[k, 1])
+            else: bounds_dft_flt[2*k + 1] = float(bounds_max)
         
         for i in range(n_slices):
             seed_i = seeds[i]
