@@ -173,7 +173,7 @@ class ThreeD:
         if self.dat.getGeometry() == 'cartesian':
             for i in range(self.dict_dft["n_slices"]):
                 slice_bounds    = self.dat.calcSliceBounds(i)
-                cut_ad          = self.dat.clipLocation(*slice_bounds, self.dict_arg["amr_level"])
+                cut_ad          = self.dat.clipLocation(self.dict_arg["amr_level"])
                 mesh            = self.createUnstructuredMesh(cut_ad, "slice", overwrite_mesh=False) 
                 plane           = np.array(self.dict_dft["slice_coordinate_plane"][i]) 
                 coordinates     = np.array(self.dict_dft["slice_origin"][i])
@@ -574,37 +574,25 @@ class ThreeD:
         ymax            = self.dict_dft["ymax"]
         zmin            = self.dict_dft["zmin"]
         zmax            = self.dict_dft["zmax"]
-        bounds_dft_str  = np.array([xmin, xmax, ymin, ymax, zmin, zmax], dtype=str)
-        bounds_dft_flt  = np.zeros_like(bounds_dft_str, dtype=float)
 
         bounds_grid     = self.dat.getBoundariesCuttedGrid() 
         
-        if self.dat.getGeometry() == "cartesian":
-            bounds_grid[:]  /=  float(self.dat.ds.length_unit)  
+        #if self.dat.getGeometry() == "cartesian":
+        #    bounds_grid[:]  /=  float(self.dat.ds.length_unit)  
 
-        elif self.dat.getGeometry() == "spherical":
+        if self.dat.getGeometry() == "spherical":
             r_max            = bounds_grid[0, 1]          
 
             bounds_grid[0, :]       = [-r_max, r_max]
             bounds_grid[1, :]       = [-r_max, r_max]
             bounds_grid[2, :]       = [-r_max, r_max]
-
-        for k in range(3):
-            bounds_min = bounds_dft_str[2*k]
-            bounds_max = bounds_dft_str[2*k + 1] 
-
-            if bounds_min == "min": bounds_dft_flt[2*k]     = float(bounds_grid[k, 0])
-            else: bounds_dft_flt[2*k] = float(bounds_min)
-
-            if bounds_max == "max": bounds_dft_flt[2*k + 1] = float(bounds_grid[k, 1])
-            else: bounds_dft_flt[2*k + 1] = float(bounds_max)
         
         for i in range(n_slices):
             seed_i = seeds[i]
 
             for j in range(3):
-                bounds_min = bounds_dft_flt[2*j]
-                bounds_max = bounds_dft_flt[2*j + 1]
+                bounds_min = bounds_grid[j, 0]
+                bounds_max = bounds_grid[j, 1]
 
                 if seed_i[j] <= bounds_min: 
                     inDomain = False

@@ -159,9 +159,11 @@ class Streamlines:
 
     # Add custom variable in streamlines, will extend to volume plot later
     def addCustomVariables(self, data_dict):
-        self.addLorentzForce(data_dict)
-        self.addNetHeat(data_dict)
-        self.addBeta(data_dict)
+        variables = list(data_dict.keys())
+
+        if ("j1" in variables) and ("j2" in variables) and ("j3" in variables): self.addLorentzForce(data_dict)
+        if "H" in variables and "Lambda" in variables: self.addNetHeat(data_dict)
+        if "p" in variables: self.addBeta(data_dict)
     
     def addLorentzForce(self, data_dict):
         Bvec         = np.column_stack([data_dict["b1"], data_dict["b2"], data_dict["b3"]])
@@ -171,6 +173,7 @@ class Streamlines:
         data_dict["lorentz"] = lorentz
 
     def addNetHeat(self, data_dict):
+
         netHeat = data_dict["H"] - data_dict["rho"]**2 * data_dict["Lambda"]
         data_dict["net_heat"] = netHeat
 

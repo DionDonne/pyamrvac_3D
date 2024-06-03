@@ -4,8 +4,8 @@
     "xmin": "min",
     "xmax": "max",
 
-    "ymin": 0.0,
-    "ymax": 30.0,
+    "ymin": "min",
+    "ymax": "max",
 
     "zmin": "min",
     "zmax": "max",
@@ -22,13 +22,13 @@
     "time_factor":"60.0",
     "background_colour":"white",
 
-    "cmap_volume": "inferno",
+    "cmap_volume": "Spectral",
     "cmap_slice": "Spectral",
     "cmap_streamlines": "Greys",
 
-    "n_slices": 1,
-    "slice_coordinate_plane": [[1.0, 0.0, 0.0], [0.0, 1.0, 0.0], [0.0, 1.0, 0.0], [0.0, 1.0, 0.0], [1.0, 0.0, 0.0], [1.0, 0.0, 0.0], [0.0, 0.0, 1.0], [0.0, 0.0, 1.0]],
-    "slice_origin": [[10.0, 0.001, 90.0], [0.0, 1.0, 0.0], [0.0, 2.0, 0.0], [0.0, 159.99, 0.0], [-19.99, 50.0, 0.0], [19.99, 50.0, 0.0], [0.0, 10.0, -99.99], [0.0, 10.0, 99.99]],
+    "n_slices": 2,
+    "slice_coordinate_plane": [[0.0, 1.0, 0.0], [0.0, 1.0, 0.0], [0.0, 1.0, 0.0], [0.0, 1.0, 0.0], [1.0, 0.0, 0.0], [1.0, 0.0, 0.0], [0.0, 0.0, 1.0], [0.0, 0.0, 1.0]],
+    "slice_origin": [[0.0, 0.001, 0.0], [0.0, 59.99, 0.0], [0.0, 2.0, 0.0], [0.0, 159.99, 0.0], [-19.99, 50.0, 0.0], [19.99, 50.0, 0.0], [0.0, 10.0, -99.99], [0.0, 10.0, 99.99]],
     "slice_offset": "True",
 
     "x_range_seeds": "None",
@@ -37,16 +37,16 @@
 
     "tube_radius": 0.05,
     "opacity_streamlines": 1.0,
-    "opacity_volume": "linear_r",
-    "opacity_slice": 0.75,
+    "opacity_volume": 1,
+    "opacity_slice": 1,
     "lighting_volume": "False",
     "lighting_streamlines": "False",
     "lighting_slice": "False",
     "lighting_vector": "False",
 
-    "tolerance_vector": 0.005,
-    "factor_vector":5.0,
-    "color_vector": "white",
+    "tolerance_vector": 0.01,
+    "factor_vector":2.0,
+    "color_vector": "grey",
 
     "show_grid": "False",
     "wireframe_vl": "False",

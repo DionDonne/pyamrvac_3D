@@ -173,3 +173,7 @@ class Error:
     def wrongVectorScalar(self):
         th.Text("Error: Vector scalar can only take the values 'v' and 'b'.")
         sys.exit()
+
+    def incompatibleBounds(self):
+        th.Text("Error: User lower bounds are set to higher values than the grid upper bounds or vice versa in the default settings.")
+        sys.exit()

@@ -121,18 +121,19 @@ class Dat:
             units="auto"
         )
 
-        # Net heating
-        def _netheat(field, data):
-            return (
-                np.array(data["amrvac", "H"]) - np.array(data["amrvac", "Lambda"])
-            )
+        if "H" in self.getAllFields() and "Lambda" in self.getAllFields():
+            # Net heating
+            def _netheat(field, data):
+                return (
+                    np.array(data["amrvac", "H"]) - np.array(data["amrvac", "Lambda"])
+                )
 
-        self.ds.add_field(
-            name=("gas", "netheat"),
-            function=_netheat,
-            sampling_type="local",
-            units="auto"
-        )
+            self.ds.add_field(
+                name=("gas", "netheat"),
+                function=_netheat,
+                sampling_type="local",
+                units="auto"
+            )
 
         # Velocity magnitude
         def _v(field,data):
@@ -213,7 +214,7 @@ class Dat:
         lower_bounds = np.array([self.dict_dft["xmin"], self.dict_dft["ymin"], self.dict_dft["zmin"]])
         upper_bounds = np.array([self.dict_dft["xmax"], self.dict_dft["ymax"], self.dict_dft["zmax"]])
         if (all(lower_bounds) != "min") or (all(upper_bounds) != "max"): 
-            self.clipLocation(lower_bounds, upper_bounds, self.dict_arg['amr_level'], permanent=True)
+            self.clipLocation(self.dict_arg['amr_level'], permanent=True)
 
     # Returns the maximum refinement level (in AMR standard, i.e. refinement_level = 1 is equal to no AMR)
     def getMaxAMRLevel(self):
@@ -296,6 +297,9 @@ class Dat:
         variables   = np.insert(variables, 0, x1_str)
         return variables
 
+    def get_mhd_energy(self):
+        return "p" in self.getAllFields()
+
     # Get the current time of the data
     def getTime(self):
         return float(self.ds.current_time) * float(self.ds.time_unit)
@@ -358,9 +362,9 @@ class Dat:
         lower_bounds[:]    = np.array(self.ds.domain_left_edge, dtype=float)  
         upper_bounds[:]    = np.array(self.ds.domain_right_edge, dtype=float)
 
-        if self.getGeometry() == "cartesian":
-            lower_bounds[:] *= float(self.ds.length_unit) 
-            upper_bounds[:] *= float(self.ds.length_unit)
+        #if self.getGeometry() == "cartesian":
+        #    lower_bounds[:] *= float(self.ds.length_unit) 
+        #    upper_bounds[:] *= float(self.ds.length_unit)
 
         # Transform into a (N, 2) matrix, depending on the dimensions N
         boundaries      = np.zeros((len(lower_bounds), 2))
@@ -378,19 +382,17 @@ class Dat:
         user_bounds_lower = np.array([self.dict_dft["xmin"], self.dict_dft["ymin"], self.dict_dft["zmin"]])
         user_bounds_upper = np.array([self.dict_dft["xmax"], self.dict_dft["ymax"], self.dict_dft["zmax"]])
 
-        if user_bounds_lower[0] != "min": 
-            lower_bounds[0] = float(user_bounds_lower[0]) 
-        if user_bounds_lower[1] != "min": 
-            lower_bounds[1] = float(user_bounds_lower[1]) 
-        if user_bounds_lower[2] != "min": 
-            lower_bounds[2] = float(user_bounds_lower[2]) 
+        # Check if user bounds are compatible with grid bounds
+        if user_bounds_lower[0] != "min":  lower_bounds[0] = max(float(user_bounds_lower[0]), lower_bounds[0])
+        if user_bounds_lower[1] != "min":  lower_bounds[1] = max(float(user_bounds_lower[1]), lower_bounds[1])
+        if user_bounds_lower[2] != "min":  lower_bounds[2] = max(float(user_bounds_lower[2]), lower_bounds[2])
 
-        if user_bounds_upper[0] != "max": 
-            upper_bounds[0] = float(user_bounds_upper[0]) 
-        if user_bounds_upper[1] != "max": 
-            upper_bounds[1] = float(user_bounds_upper[1]) 
-        if user_bounds_upper[2] != "max": 
-            upper_bounds[2] = float(user_bounds_upper[2]) 
+        if user_bounds_upper[0] != "max":  upper_bounds[0] = min(float(user_bounds_upper[0]), upper_bounds[0]) 
+        if user_bounds_upper[1] != "max":  upper_bounds[1] = min(float(user_bounds_upper[1]), upper_bounds[1]) 
+        if user_bounds_upper[2] != "max":  upper_bounds[2] = min(float(user_bounds_upper[2]), upper_bounds[2]) 
+
+        if any(lower_bounds > upper_bounds) or any(upper_bounds < lower_bounds): eh.Error().incompatibleBounds()
+
 
         #if self.getGeometry() == "cartesian":
         #    lower_bounds[:] *= float(self.ds.length_unit) 
@@ -621,10 +623,11 @@ class Dat:
             eh.Error().NoUniformGrid()
 
     # Clip data based on the location
-    def clipLocation(self, bounds1, bounds2, amr_level, ad = None, permanent = False):
+    def clipLocation(self, amr_level, ad = None, permanent = False):
         unit_length         = float(self.ds.length_unit)
-        xmin, ymin, zmin    = bounds1 
-        xmax, ymax, zmax    = bounds2 
+        boundaries          = self.getBoundariesCuttedGrid()
+        xmin, ymin, zmin    = boundaries[:, 0] 
+        xmax, ymax, zmax    = boundaries[:, 1] 
 
         cut_ad = self.full_ad
         if ad is not None: cut_ad = ad
@@ -633,42 +636,31 @@ class Dat:
 
         # Unstructured Grid
         if amr_level == -1:
-            if xmin != "min": 
-                cut_ad = cut_ad.cut_region(['(obj["{0:s}"] > {1:f})'.format(x1_str, float(xmin)*unit_length)])
-            if ymin != "min": 
-                cut_ad = cut_ad.cut_region(['(obj["{0:s}"] > {1:f})'.format(x2_str, float(ymin)*unit_length)])
-            if zmin != "min": 
-                cut_ad = cut_ad.cut_region(['(obj["{0:s}"] > {1:f})'.format(x3_str, float(zmin)*unit_length)])
+            cut_ad = cut_ad.cut_region(['(obj["{0:s}"] > {1:f})'.format(x1_str, float(xmin)*unit_length)])
+            cut_ad = cut_ad.cut_region(['(obj["{0:s}"] > {1:f})'.format(x2_str, float(ymin)*unit_length)])
+            cut_ad = cut_ad.cut_region(['(obj["{0:s}"] > {1:f})'.format(x3_str, float(zmin)*unit_length)])
 
-            if xmax != "max": 
-                cut_ad = cut_ad.cut_region(['(obj["{0:s}"] < {1:f})'.format(x1_str, float(xmax)*unit_length)])
-            if ymax != "max": 
-                cut_ad = cut_ad.cut_region(['(obj["{0:s}"] < {1:f})'.format(x2_str, float(ymax)*unit_length)])
-            if zmax != "max": 
-                cut_ad = cut_ad.cut_region(['(obj["{0:s}"] < {1:f})'.format(x3_str, float(zmax)*unit_length)])
+            cut_ad = cut_ad.cut_region(['(obj["{0:s}"] < {1:f})'.format(x1_str, float(xmax)*unit_length)])
+            cut_ad = cut_ad.cut_region(['(obj["{0:s}"] < {1:f})'.format(x2_str, float(ymax)*unit_length)])
+            cut_ad = cut_ad.cut_region(['(obj["{0:s}"] < {1:f})'.format(x3_str, float(zmax)*unit_length)])
 
         # Uniform Grid
         else:
             mask    = np.ones(shape=cut_ad[x1_str].size, dtype=bool)
-            if xmin != "min": 
-                mask_tmp    = cut_ad[x1_str] > float(xmin)*unit_length
-                mask        = mask & mask_tmp
-            if ymin != "min": 
-                mask_tmp    = cut_ad[x2_str] > float(ymin)*unit_length
-                mask        = mask & mask_tmp
-            if zmin != "min": 
-                mask_tmp    = cut_ad[x3_str] > float(zmin)*unit_length
-                mask        = mask & mask_tmp
+            
+            mask_tmp_x  = cut_ad[x1_str] > float(xmin)*unit_length
+            mask        = mask & mask_tmp_x
+            mask_tmp_y  = cut_ad[x2_str] > float(ymin)*unit_length
+            mask        = mask & mask_tmp_y
+            mask_tmp_z  = cut_ad[x3_str] > float(zmin)*unit_length
+            mask        = mask & mask_tmp_z
 
-            if xmax != "max": 
-                mask_tmp    = cut_ad[x1_str] < float(xmax)*unit_length
-                mask        = mask & mask_tmp
-            if ymax != "max": 
-                mask_tmp    = cut_ad[x2_str] < float(ymax)*unit_length
-                mask        = mask & mask_tmp
-            if zmax != "max": 
-                mask_tmp    = cut_ad[x3_str] < float(zmax)*unit_length
-                mask        = mask & mask_tmp
+            mask_tmp_x    = cut_ad[x1_str] < float(xmax)*unit_length
+            mask        = mask & mask_tmp_x
+            mask_tmp_y    = cut_ad[x2_str] < float(ymax)*unit_length
+            mask        = mask & mask_tmp_y
+            mask_tmp_z    = cut_ad[x3_str] < float(zmax)*unit_length
+            mask        = mask & mask_tmp_z
 
             cut_ad = self.clipUniformGrid(cut_ad, mask)
 
