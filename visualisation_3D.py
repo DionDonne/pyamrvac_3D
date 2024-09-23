@@ -283,9 +283,9 @@ class ThreeD:
             plotter = pv.Plotter(off_screen = True,  window_size=[window_width, window_height])
 
         # Plot vectors
-        if self.dict_arg["plot_vector"]:
+        if self.dict_arg["plot_vector"] and self.dict_arg["plot_slice"]:
             for slice in self.slices:
-                factor = float(self.dict_dft["factor_vector"]/ np.max(self.dat.cut_ad[self.dict_arg["vector_scalar"]]))
+                factor = float(self.dict_dft["factor_vector_length"]/ np.max(slice["norm"]))
                 arrows            = slice.glyph( orient="vectors",
                                                 scale="norm", 
                                                 factor=factor,#self.dict_dft["factor_vector"],

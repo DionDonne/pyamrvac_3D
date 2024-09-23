@@ -89,20 +89,18 @@ def main():
             index_max = index2
 
         index_list = np.arange(index_min, index_max + 1, dtype=int)
-
-        for index in index_list:
-            processData(index, index_min, index_max)
             
         # For parallel processing, we need to use the map-expression. It only allows one argument
         # so we dump everything in a list 
-        #number_processes    = len(index_list)
-        #user_number_cores   = arguments_dictionary["np"]
-        #number_cores        = min(user_number_cores, number_processes)
-        #with multiprocessing.Pool(number_cores) as p:
-        #    processes = p.imap(functools.partial(processData, index_min=index_min, index_max=index_max),
-        #                       index_list)
-        #    p.close()
-        #    p.join()
+        number_processes    = len(index_list)
+        user_number_cores   = arguments_dictionary["np"]
+        number_cores        = min(user_number_cores, number_processes)
+        print(number_cores)
+        with multiprocessing.Pool(number_cores) as p:
+            processes = p.imap(functools.partial(processData, index_min=index_min, index_max=index_max),
+                               index_list)
+            p.close()
+            p.join()
 
         
         t2 = time.time()

@@ -217,8 +217,8 @@ class Streamlines:
 
             # Constraints
             constraint1         = True#filter_topology(vertices, data_index, n_points, "helical")
-            constraint2         = filter_twist(vertices, data_index, n_points)
-            constraint3         = True
+            constraint2         = True#filter_twist(vertices, data_index, n_points)
+            constraint3         = filter_location(vertices, data_index, n_points)
 
             
 
@@ -267,19 +267,33 @@ def filter_twist(vertices, data_index, n_points):
     x, y, z = vertices[data_index, :]
 
     
-    x0      = 10.0
-    z0      = 90.0
-    R       = 10.0
-    a       = R / np.sqrt(8)
-    b       = R
+    x0      = 10
+    z0      = 30
+    R       = np.sqrt(10.0)
+    a       = 10#R / np.sqrt(8)
+    b       = 10#R
 
     circle1 = np.sqrt((x - x0)**2 / a**2 + (z - z0)**2 / b**2)
     circle2 = np.sqrt((x + x0)**2 / a**2 + (z + z0)**2 / b**2)
 
-    return (circle1 <= 0.2) or (circle2 <= 0.2)
+    return (circle1 <= R) #or (circle2 <= R)
 
 
 def filter_b3(data_dict_sl, data_index, n_points):
     b3min = -3.3
     
     return np.min(data_dict_sl["b3"][data_index: data_index + n_points]) <= b3min
+
+def filter_location(vertices, data_index, n_points):
+    x       = vertices[data_index: data_index + n_points, 0]
+    z       = vertices[data_index: data_index + n_points, 2]
+
+    correct_fieldline = False
+
+    if n_points > 1:
+        if   (-np.abs(z[0]) < 0 and -np.abs(z[0]) > 10) \
+         and (-np.abs(x[0]) < 0 and -np.abs(x[0]) > 15): correct_fieldline = True
+
+    return correct_fieldline
+
+    
