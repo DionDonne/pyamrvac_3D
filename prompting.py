@@ -60,15 +60,15 @@ class Order:
             plot_streamlines    = True
             vsc                 = "Te"
             ssc                 ="Te"
-            path                = r"/volume2/scratch/diond/amrvac/tests/simple_twist/data/run31"
+            path                = r"/volume2/scratch/diond/amrvac/tests/cme_3D/data/run8"
             #path                = r"~/Downloads/"
-            index               = "1"
+            index               = "200"
             slclim               = "0:0.08"
             vlim                = "0.:2.0"
             vclim               = "0.:1.8"
             np                  = 1
             ss                  = "ky_blob_2"
-            slice_scalar        = "v13"
+            slice_scalar        = "v"
             amr_level           = 1
             visrays             = "ycenter"
             vector_scalar       = "v"
@@ -76,12 +76,12 @@ class Order:
             # Debugging quantisation
             dt  = 'dt'
             qsc = 'mass_rate'
-            ray = "finger1"
+            ray = "ycenter"
             rs  = "[1., 1., 1.]"
             re  = "[1., 1., 2.]"
             wm  = 'a'
 
-            argv = ["python ", "-p", path, '-v', '--index', index, "--slice_scalar", slice_scalar, "--vector_scalar", vector_scalar]
+            argv = ["python ", "-p", path, '-q', '--index', index, "--ray", ray]
             print(argv)
             self.readCommand(argv[1:])
 

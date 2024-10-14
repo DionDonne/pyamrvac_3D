@@ -136,6 +136,7 @@ class ThreeD:
             if self.dict_arg["plot_vector"]: 
                 vector_scalar_format = self.dict_arg["vector_scalar"] + "{0:d}"
                 scalars.add(vector_scalar_format.format(1))
+                scalars.add(vector_scalar_format.format(2))
                 scalars.add(vector_scalar_format.format(3))
 
             for scalar in scalars:
@@ -206,7 +207,7 @@ class ThreeD:
         for slice_obj in self.slices:
             vector_scalar_format = self.dict_arg["vector_scalar"] + "{0:d}"
             vector1              = slice_obj[vector_scalar_format.format(1)]
-            vector2              = np.zeros_like(vector1)
+            vector2              = slice_obj[vector_scalar_format.format(2)]   
             vector3              = slice_obj[vector_scalar_format.format(3)]
 
             vector_in_slice      = np.vstack(

@@ -208,6 +208,23 @@ class Dat:
             units="auto"
         )
 
+        # Magnetic field magnitude
+        def _Btot(field, data):
+            return (
+                np.sqrt(
+                  data["amrvac", "b1tot"]**2
+                + data["amrvac", "b2tot"]**2
+                + data["amrvac", "b3tot"]**2
+                )
+            )
+
+        self.ds.add_field(
+            name=("gas", "btot"),
+            function=_Btot,
+            sampling_type="local",
+            units="auto"
+        )
+
     # Initialise class variables
     def initialiseVariables(self):
         # Check if user assigned the bounds of the system

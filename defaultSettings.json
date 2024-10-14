@@ -1,14 +1,14 @@
 {
     "1.#################################": "data",
 
-    "xmin": -40.0,
-    "xmax":   40.0,
+    "xmin": "min",
+    "xmax": "max",
 
     "ymin": "min",
-    "ymax": 30.0,
+    "ymax": "max",
 
-    "zmin": -40.0,
-    "zmax":  40.0,
+    "zmin": "min",
+    "zmax": "max",
 
     "2.#################################": "visualisation",
 
@@ -22,13 +22,13 @@
     "time_factor":"60.0",
     "background_colour":"white",
 
-    "cmap_volume": "Spectral",
-    "cmap_slice": "coolwarm",
+    "cmap_volume": "viridis",
+    "cmap_slice": "Spectral",
     "cmap_streamlines": "Greys",
 
     "n_slices": 1,
-    "slice_coordinate_plane": [[0.0, 1.0, 0.0], [1.0, 0.0, 0.0], [0.0, 0.0, 1.0], [0.0, 0.0, 1.0], [0.0, 0.0, 1.0], [0.0, 0.0, 1.0], [0.0, 0.0, 1.0]],
-    "slice_origin": [[0.0, 0.001, 0.0],  [0.0, 0.001, 0.0], [0.0, 0.001, 0.0], [0.0, 0.001, -59.99], [0.0, 0.001, 59.99], [0.0, 10.0, -99.99], [0.0, 10.0, 99.99]],
+    "slice_coordinate_plane": [[0.0, 1.0, 0.0], [0.0, 1.0, 0.0], [0.0, 0.0, 1.0], [0.0, 0.0, 1.0], [0.0, 0.0, 1.0], [0.0, 0.0, 1.0], [0.0, 0.0, 1.0]],
+    "slice_origin": [[0.0, 0.001, 20.0],  [0.0, 59.999, 0.0], [0.0, 0.001, 0.0], [0.0, 0.001, -59.99], [0.0, 0.001, 59.99], [0.0, 10.0, -99.99], [0.0, 10.0, 99.99]],
     "slice_offset": "True",
 
     "x_range_seeds": "None",
@@ -37,7 +37,7 @@
 
     "tube_radius": 0.05,
     "opacity_streamlines": 1.0,
-    "opacity_volume": "linear_r",
+    "opacity_volume": "linear",
     "opacity_slice": 1,
     "lighting_volume": "False",
     "lighting_streamlines": "False",
@@ -45,10 +45,10 @@
     "lighting_vector": "False",
 
     "tolerance_vector": 0.000,
-    "factor_vector_length":3.0,
+    "factor_vector_length":2.0,
     "color_vector": "white",
 
-    "show_grid": "True",
+    "show_grid": "False",
     "wireframe_vl": "False",
     "wireframe_slice": "False",
     "wireframe_color": "green",
@@ -70,7 +70,7 @@
     "colorbar_label_font_size": 50,
     "colorbar_vertical": "False",
     "colorbar_outline": "False",
-    "colorbar_slice_label_format": "%.3f",
+    "colorbar_slice_label_format": "%.2f",
     "colorbar_volume_label_format": "%.2f",
     "colorbar_streamlines_label_format": "%.2f",
     "colorbar_font": "times",
