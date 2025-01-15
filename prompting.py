@@ -8,6 +8,10 @@ class Order:
 
     # Initialise 
     def __init__(self, dict_dft):
+        # Setup
+        self.dimension                  = -1
+        self.log                        = False
+        
         # Visualisation
         self.visualise                  = False
         self.plot_volume                = False
@@ -56,11 +60,12 @@ class Order:
         # If ran from the IDE (for debugging)
         else: 
             # Debugging Visualisation
+            dimension           = 2
             plot_volume         = True
             plot_streamlines    = True
             vsc                 = "Te"
             ssc                 ="Te"
-            path                = r"/volume2/scratch/diond/amrvac/tests/cme_3D/data/small_dipole/run5"
+            path                = r"~/numerical/amrvac/tests/cme_2.5D/data/run5/lvl2"
             #path                = r"~/Downloads/"
             index               = "0"
             slclim               = "0:0.08"
@@ -81,7 +86,7 @@ class Order:
             re  = "[1., 1., 2.]"
             wm  = 'a'
 
-            argv = ["python ", "-p", path, '--index', index, "-v", "--slice_scalar", slice_scalar]
+            argv = ["python ", "-p", path, '--index', index, "-v", "--slice_scalar", slice_scalar, "-d", dimension, "--sl"]
             print(argv)
             self.readCommand(argv[1:])
 
@@ -99,6 +104,8 @@ class Order:
         user_path = fh.Path(self.path)
 
         # Basics
+        if self.dimension not in [1, 2, 3]: eh.Error().dimensionNotProvided()
+
         if (not self.quantify) and (not self.visualise): eh.Error().quantifyOrVisualise()
 
         if (not self.dat_loaded) and (self.quantify or self.visrays or self.plot_volume or self.plot_slice):
@@ -211,8 +218,8 @@ class Order:
     # Reads the command line from the terminal
     def readCommand(self, argv):
         try:
-            opts, args = getopt.getopt(argv, "hp:l:qvd:", ["help", "path=", "amr_level=", "ss=", "sl", 
-                                                       "vl", "vsc=", "ssc=", "index=", "sclim=",
+            opts, args = getopt.getopt(argv, "hp:l:qvd:", ["help", "path=", "d=", "amr_level=", "ss=", "sl", 
+                                                       "vl", "vsc=", "ssc=", "index=", "sclim=", "log"
                                                        "vlim=", "vclim=", "slclim=", "np=", "slice","slice_scalar=",
                                                         "dt=", "qsc=", "ray=", "rs=", "re=", "wm=", "ruler",
                                                         "filter_streamlines", "visrays=", "no_dat", "vector_scalar="])
@@ -228,6 +235,12 @@ class Order:
             if o in ("-h", "--help"):
                 self.usage()
                 sys.exit()
+
+            elif o == "-d":
+                self.dimension              = int(a)
+
+            elif o == "--log":
+                self.log                    = True
 
             elif o in ("-p", "--path"):
                 self.path                   = a
@@ -349,11 +362,12 @@ class Order:
         print()
         print("The following command line is assumed for visualisation:")
         print()
-        print("python3 main.py -v --np <int> -p <path> --ss <string> --sl --vl --vsc <variable> --ssc <variable> --index <int1>:<int2> --sclim <float1>:<float2> -l <int>")
+        print("python3 main.py -v -d <int> --np <int> -p <path> --ss <string> --sl --vl --vsc <variable> --ssc <variable> --index <int1>:<int2> --sclim <float1>:<float2> -l <int>")
         print()
 
         prefix0     = "                           -p / --path: "
         prefix1     = "                                    -v: "
+        prefix22    = "                                    -d: "
         prefix2     = "     (optional)       -l / --amr-level: "
         prefix3     = "     (optional)                   --np: "
         prefix4     = "     (optional)                   --ss: "
@@ -374,9 +388,11 @@ class Order:
         prefix19    = "     (optional)              --visrays: "
         prefix20    = "     (optional)               --no_dat: "
         prefix21    = "     (optional)        --vector_scalar: "
+        prefix23    = "     (optional)                  --log: "
 
         message0    = "path of the directory."
         message1    = "flag to enable the visualisation the data"
+        message22   = "dimension of the data. Number should be either 2 or 3"
         message2    = "AMR level for regridding the volume data & plot. Default value is 1."
         message3    = "number of processes/cores to use for parallelisation."
         message4    = "if given, it disables the interactive window and captures a screenshot of the data. Press p in the interactive window to save camera settings.\n"
@@ -397,9 +413,11 @@ class Order:
         message19   = "visualises the provided rays. Multiple rays can be provided in the following for: --visrays 'ray1 ray2'. Note that the rays should first be defined before it can be visualised."
         message20   = "if provided, dat files are not loaded in order to visualise streamlines. Note that this will disable visualisation features that a require a dat file."
         message21   = "if provided, a (projected) vector plot will be made in the slice plane (defined in the defaultSettings.json). Note that in the current version this is only applicable a horizontal plot."
+        message23   = "scale the data logarithmically"
 
         th.Text( message0, prefix= prefix0)
         th.Text( message1, prefix= prefix1)
+        th.Text(message22, prefix=prefix22)
         th.Text( message2, prefix= prefix2)
         th.Text( message3, prefix= prefix3)
         th.Text( message4, prefix= prefix4)
@@ -420,6 +438,7 @@ class Order:
         th.Text(message19, prefix=prefix19)
         th.Text(message20, prefix=prefix20)
         th.Text(message21, prefix=prefix21)
+        th.Text(message23, prefix=prefix23)
 
         print()
 
@@ -465,6 +484,8 @@ class Order:
         dictionary = {}
 
         # Visualisation
+        dictionary["dimension"]                 = self.dimension
+        dictionary["log"]                       = self.log
         dictionary["visualise"]                 = self.visualise
         dictionary["plot_volume"]               = self.plot_volume  
         dictionary["plot_streamlines"]          = self.plot_streamlines

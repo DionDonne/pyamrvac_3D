@@ -21,6 +21,43 @@ class Streamlines:
         f.close()
         return [streamlines_file, summary_file, data_header]
 
+    
+    # Streamlines inserted into a functional and intelligible dictionary
+    def retrieveStreamLines(self):
+        indices_data   = self.dissectDataDict()
+    
+        vertices, lines, data_sl   = self.streamlineToPolyData()
+        variables                  = list(data_sl.keys())
+        n_lines                    = len(indices_data)  
+        data_lines                 = []
+        
+        for j, index_line in enumerate(indices_data):
+            n_points        = 0
+            index_next_line = 0
+            if j == n_lines - 1: index_next_line = len(data_sl["rho"])
+            else:                index_next_line = indices_data[j + 1]
+    
+            n_points        = len(data_sl["rho"][index_line: index_next_line])
+            if n_points > 1:
+                line_data_dict = {}
+                for variable in variables:
+                    line_data_dict[variable]   = data_sl[variable][index_line: index_next_line]
+    
+                for k, coordinate in enumerate(["x", "y", "z"]):
+                    line_data_dict[coordinate] = vertices[index_line: index_next_line, k]
+    
+                # Calculate arc length
+                dx  = np.gradient(vertices[index_line: index_next_line], axis=0)
+                ds  = np.sqrt(np.sum(dx**2, axis=1))
+                s   = np.cumsum(ds)
+                
+                line_data_dict["s"] = s 
+                data_lines.append(line_data_dict)
+        
+        return data_lines
+
+
+
     # Retrieves the field lines from a text file. This function should be adjusted by the user
     # depending on the format of their text file(s)
     # Returns:
@@ -28,13 +65,8 @@ class Streamlines:
     # ---- tuple[0]: vertices (array): array with points of each streamlines
     # ---- tuple[1]: lines (array): array that connects the necessary points
     # ---- tuple[2]: data_dct (dict): dictionary that contains the data along the lines
-    def retrieveStreamLines(self):
-        streamlines_file, summary_file, data_header = self.loadStreamlineData()        
-
-        return self.streamlineToPolyData(streamlines_file, summary_file, data_header)
-
-
-    def streamlineToPolyData(self, data, summary, data_header):
+    def streamlineToPolyData(self):
+        data, summary, data_header = self.loadStreamlineData() 
         x_range = self.dict_dft["x_range_seeds"]
         y_range = self.dict_dft["y_range_seeds"]
         z_range = self.dict_dft["z_range_seeds"]

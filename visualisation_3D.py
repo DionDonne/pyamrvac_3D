@@ -61,7 +61,7 @@ class ThreeD:
     # Create a poly data mesh for streamlines based on their txt files
     def createPolyDataMesh(self, overwrite_mesh=True):
         slData                          = sl.Streamlines(self.pathObject, self.index, self.dict_dft)
-        vertices, lines, data_dict_sl   = slData.retrieveStreamLines()
+        vertices, lines, data_dict_sl   = slData.streamlineToPolyData()
         mesh_sl                         = None
 
         # Let user add custom variables

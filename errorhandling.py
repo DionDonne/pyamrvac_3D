@@ -2,6 +2,10 @@ import sys
 import texthandling as th
 
 class Error:
+    def dimensionNotProvided(self):
+        th.Text("Error: Dimension -d is not provided. Number should be either 2 or 3.")
+        sys.exit()
+    
     def pathNotDirectory(self):
         th.Text("Error: supplied path must be a directory.")
         sys.exit()

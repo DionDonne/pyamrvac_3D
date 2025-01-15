@@ -1,7 +1,8 @@
 import prompting as pt
 import datprocessing as dp
 import filehandling as fh
-import visualisation_3D as vz
+import visualisation_2D as vz2
+import visualisation_3D as vz3
 import errorhandling as eh
 import jsonprocessing as jp
 import quantitativestudy as qs
@@ -143,22 +144,27 @@ def processData(index, index_min=-1, index_max=-1):
         quant_object    = qs.Quant(datFile, pathObject, arguments_dictionary, default_settings, path_data, index)
 
     if arguments_dictionary["visualise"]:
-        visualiseDat = vz.ThreeD(pathObject, datFile, arguments_dictionary, default_settings, index=index, quant=quant_object)
-        
-        # Pyvista does not allow a screenshot to be taken after the interactive window has been
-        # shown. So first camera settings should be saved (with off_screen = False) and 
-        # afterwards a screenshot will be taken when off_screen = True
-        if (screenshots is not None):
-            for screenshot in screenshots:
-                print("Creating the visualisation {0:s}.".format(screenshot))
-                if (not pathObject.JSONFileExists(screenshot)):
+        if arguments_dictionary["dimension"] == 2:
+            visualiseDat = vz2.TwoD(pathObject, datFile, arguments_dictionary, default_settings, index=index, quant=quant_object)
+
+
+        elif arguments_dictionary["dimension"] == 3:
+            visualiseDat = vz3.ThreeD(pathObject, datFile, arguments_dictionary, default_settings, index=index, quant=quant_object)
+            
+            # Pyvista does not allow a screenshot to be taken after the interactive window has been
+            # shown. So first camera settings should be saved (with off_screen = False) and 
+            # afterwards a screenshot will be taken when off_screen = True
+            if (screenshots is not None):
+                for screenshot in screenshots:
+                    print("Creating the visualisation {0:s}.".format(screenshot))
+                    if (not pathObject.JSONFileExists(screenshot)):
+                        visualiseDat.createVisualisation(path_data, screenshot) 
+
                     visualiseDat.createVisualisation(path_data, screenshot) 
 
-                visualiseDat.createVisualisation(path_data, screenshot) 
-
-        else:
-            print("Creating the interactive window.")
-            visualiseDat.createVisualisation(path_data)   
+            else:
+                print("Creating the interactive window.")
+                visualiseDat.createVisualisation(path_data)   
 
     if arguments_dictionary["quantify"]:        
         if quantitative_scalars is not None:
