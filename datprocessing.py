@@ -84,6 +84,7 @@ class Dat:
 
         self.full_ad      = ad   
 
+        print("Number of blocks: {0:9d}".format(self.getNumberBlocks()))
         return [ds, ad]
 
     def addCustomFields(self):
@@ -193,7 +194,7 @@ class Dat:
             units="auto"
         )
 
-                # v3
+        # v3
         def _v13(field, data):
             rho = np.array(data["amrvac", "rho"])
             v1  = np.array(data["amrvac", "m1"])  / rho
@@ -209,21 +210,68 @@ class Dat:
         )
 
         # Magnetic field magnitude
-        def _Btot(field, data):
-            return (
-                np.sqrt(
-                  data["amrvac", "b1tot"]**2
-                + data["amrvac", "b2tot"]**2
-                + data["amrvac", "b3tot"]**2
+        if "b1tot" in self.getAllFields() and "b2tot" in self.getAllFields() and "b3tot" in self.getAllFields(): 
+            def _Btot(field, data):
+                return (
+                    np.sqrt(
+                    data["amrvac", "b1tot"]**2
+                    + data["amrvac", "b2tot"]**2
+                    + data["amrvac", "b3tot"]**2
+                    )
                 )
+
+            self.ds.add_field(
+                name=("gas", "btot"),
+                function=_Btot,
+                sampling_type="local",
+                units="auto"
             )
 
-        self.ds.add_field(
-            name=("gas", "btot"),
-            function=_Btot,
-            sampling_type="local",
-            units="auto"
-        )
+            if "E1" in self.getAllFields() and "E2" in self.getAllFields() and "E3" in self.getAllFields():
+                def _S1(field, data):
+                    return (
+                        
+                        data["amrvac", "E2"] * data["amrvac", "b3tot"]**2
+                       -data["amrvac", "E3"] * data["amrvac", "b2tot"]**2
+                        
+                    )
+
+                self.ds.add_field(
+                    name=("gas", "S1"),
+                    function=_S1,
+                    sampling_type="local",
+                    units="auto"
+                )
+
+                def _S2(field, data):
+                    return (
+                        
+                       -data["amrvac", "E1"] * data["amrvac", "b3tot"]**2
+                       +data["amrvac", "E3"] * data["amrvac", "b1tot"]**2
+                        
+                    )
+
+                self.ds.add_field(
+                    name=("gas", "S2"),
+                    function=_S2,
+                    sampling_type="local",
+                    units="auto"
+                )
+
+                def _S3(field, data):
+                    return (
+                        
+                        data["amrvac", "E1"] * data["amrvac", "b2tot"]**2
+                       -data["amrvac", "E2"] * data["amrvac", "b1tot"]**2
+                        
+                    )
+
+                self.ds.add_field(
+                    name=("gas", "S3"),
+                    function=_S3,
+                    sampling_type="local",
+                    units="auto"
+                )
 
     # Initialise class variables
     def initialiseVariables(self):
@@ -358,14 +406,7 @@ class Dat:
 
     # Get total number of blocks
     def getNumberBlocks(self):
-        dimensions_grid                 = self.getDimensions()
-        block_shape                     = self.getBlockShape()
-
-        multiples                       = dimensions_grid / block_shape
-
-        # Three dimensions so (2**max_amr_level)**3 = 2**(3*max_amr_level)
-        max_amr_level                   = self.getMaxAMRLevel() - 1
-        return int(multiples[0] * multiples[1] * multiples[2]) * 2**(3*max_amr_level)
+        return self.ds.parameters["nleafs"]
 
     # Returns the dimensions of the grid
     def getDimensions(self):

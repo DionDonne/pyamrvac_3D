@@ -5,7 +5,7 @@
     "xmax": "max",
 
     "ymin": "min",
-    "ymax": "max",
+    "ymax": 2.0,
 
     "zmin": "min",
     "zmax": "max",
@@ -27,8 +27,8 @@
     "cmap_streamlines": "Greys",
 
     "n_slices": 1,
-    "slice_coordinate_plane": [[0.0, 1.0, 0.0], [0.0, 1.0, 0.0], [0.0, 0.0, 1.0], [0.0, 0.0, 1.0], [0.0, 0.0, 1.0], [0.0, 0.0, 1.0], [0.0, 0.0, 1.0]],
-    "slice_origin": [[0.0, 0.001, 20.0],  [0.0, 59.999, 0.0], [0.0, 0.001, 0.0], [0.0, 0.001, -59.99], [0.0, 0.001, 59.99], [0.0, 10.0, -99.99], [0.0, 10.0, 99.99]],
+    "slice_coordinate_plane": [[0.0, 1.0, 0.0], [1.0, 0.0, 0.0], [1.0, 0.0, 0.0], [1.0, 0.0, 0.0], [0.0, 0.0, 1.0], [0.0, 0.0, 1.0], [0.0, 0.0, 1.0]],
+    "slice_origin": [[0.0, 0.001, 0.0],  [0.0, 0.001, 0.0], [-19.99, 0.001, 0.0], [19.99, 0.001, 0.00], [0.0, 0.001, -99.99], [0.0, 0.001, 99.99], [0.0, 10.0, 99.99]],
     "slice_offset": "True",
 
     "x_range_seeds": "None",
@@ -45,7 +45,7 @@
     "lighting_vector": "False",
 
     "tolerance_vector": 0.000,
-    "factor_vector_length":2.0,
+    "factor_vector_length":1.0,
     "color_vector": "white",
 
     "show_grid": "False",
@@ -76,7 +76,7 @@
     "colorbar_font": "times",
     "colorbar_width": 0.25,
     "colorbar_height": 0.05,
-    "colorbar_slice_n_labels": 3,
+    "colorbar_slice_n_labels": 2,
     "colorbar_volume_n_labels": 3,
     "colorbar_streamlines_n_labels": 3,
 

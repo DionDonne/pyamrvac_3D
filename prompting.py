@@ -60,18 +60,18 @@ class Order:
             plot_streamlines    = True
             vsc                 = "Te"
             ssc                 ="Te"
-            path                = r"/volume2/scratch/diond/amrvac/tests/cme_3D/data/run8"
+            path                = r"/volume2/scratch/diond/amrvac/tests/cme_3D/data/small_dipole/run5"
             #path                = r"~/Downloads/"
-            index               = "200"
+            index               = "0"
             slclim               = "0:0.08"
             vlim                = "0.:2.0"
             vclim               = "0.:1.8"
             np                  = 1
             ss                  = "ky_blob_2"
-            slice_scalar        = "v"
+            slice_scalar        = "b1"
             amr_level           = 1
             visrays             = "ycenter"
-            vector_scalar       = "v"
+            vector_scalar       = "btot"
 
             # Debugging quantisation
             dt  = 'dt'
@@ -81,7 +81,7 @@ class Order:
             re  = "[1., 1., 2.]"
             wm  = 'a'
 
-            argv = ["python ", "-p", path, '-q', '--index', index, "--ray", ray]
+            argv = ["python ", "-p", path, '--index', index, "-v", "--slice_scalar", slice_scalar]
             print(argv)
             self.readCommand(argv[1:])
 
@@ -124,7 +124,7 @@ class Order:
 
             if (self.amr_level != -1) and (self.amr_level < 1): eh.Error().AMRLevelNotInt()
 
-            if (self.vector_scalar.lower() not in ["", "v", "b"]): eh.Error().wrongVectorScalar()
+            if (self.vector_scalar.lower() not in ["", "v", "b", "btot", "s"]): eh.Error().wrongVectorScalar()
 
         if self.quantify:
 

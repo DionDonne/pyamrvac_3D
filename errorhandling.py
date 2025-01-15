@@ -171,7 +171,7 @@ class Error:
         sys.exit()
 
     def wrongVectorScalar(self):
-        th.Text("Error: Vector scalar can only take the values 'v' and 'b'.")
+        th.Text("Error: Vector scalar can only take the values 'v', 'b', 's' and 'btot' (latter for B0 field splitting).")
         sys.exit()
 
     def incompatibleBounds(self):

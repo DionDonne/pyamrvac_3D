@@ -135,6 +135,7 @@ class ThreeD:
             # Extra variables should be added for vector
             if self.dict_arg["plot_vector"]: 
                 vector_scalar_format = self.dict_arg["vector_scalar"] + "{0:d}"
+                if self.dict_arg["vector_scalar"] == "btot": vector_scalar_format = "b{0:d}tot"
                 scalars.add(vector_scalar_format.format(1))
                 scalars.add(vector_scalar_format.format(2))
                 scalars.add(vector_scalar_format.format(3))
@@ -206,6 +207,7 @@ class ThreeD:
 
         for slice_obj in self.slices:
             vector_scalar_format = self.dict_arg["vector_scalar"] + "{0:d}"
+            if self.dict_arg["vector_scalar"] == "btot": vector_scalar_format = "b{0:d}tot"
             vector1              = slice_obj[vector_scalar_format.format(1)]
             vector2              = slice_obj[vector_scalar_format.format(2)]   
             vector3              = slice_obj[vector_scalar_format.format(3)]
@@ -286,7 +288,8 @@ class ThreeD:
         # Plot vectors
         if self.dict_arg["plot_vector"] and self.dict_arg["plot_slice"]:
             for slice in self.slices:
-                factor = float(self.dict_dft["factor_vector_length"]/ np.max(slice["norm"]))
+                factor = 0.e0
+                if ( np.max(slice["norm"]) != 0.0): factor = float(self.dict_dft["factor_vector_length"]/ np.max(slice["norm"]))
                 arrows            = slice.glyph( orient="vectors",
                                                 scale="norm", 
                                                 factor=factor,#self.dict_dft["factor_vector"],
