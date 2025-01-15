@@ -35,10 +35,8 @@ class TwoD:
         
         # If only one file has to be processed, it is in the dictionary
         else: self.index = dict_arguments["index"][0]
-
-        self.makePlot()
     
-    def makePlot(self):
+    def makePlot(self, image_dir):
         # Loading the data        
         variable    = self.dict_arg["slice_scalar"]
         unit_length = float(self.dat.ds.length_unit)
@@ -91,5 +89,11 @@ class TwoD:
         ax.set_aspect("equal")
         ax.set_xlim(np.min(x_dat), np.max(x_dat))
         ax.set_ylim(0,np.max(y_dat))
-        plt.show()
+
+        variable_output_path = os.path.join(image_dir, variable)
+        if not os.path.isdir(variable_output_path): os.makedirs(variable_output_path)
+        fig.savefig(os.path.join(variable_output_path, "data{0:04d}".format(self.index)), bbox_inches="tight")
+        
+        if self.dict_arg["screenshot"] is None: plt.show()
+        plt.close()
 

@@ -52,7 +52,8 @@ framerate               = int(default_settings["framerate"])
 time_array_1D           = np.zeros(len(datList))
 variable_array_1D       = np.zeros(len(datList))
 
-image_dir               = os.path.join(path_data, "png/3D")
+dimension               = arguments_dictionary["dimension"]
+image_dir               = os.path.join(path_data, "png/{0:d}D".format(dimension))
 
 
 # Delete existing data files that will be processed
@@ -146,6 +147,7 @@ def processData(index, index_min=-1, index_max=-1):
     if arguments_dictionary["visualise"]:
         if arguments_dictionary["dimension"] == 2:
             visualiseDat = vz2.TwoD(pathObject, datFile, arguments_dictionary, default_settings, index=index, quant=quant_object)
+            visualiseDat.makePlot(image_dir)
 
 
         elif arguments_dictionary["dimension"] == 3:
