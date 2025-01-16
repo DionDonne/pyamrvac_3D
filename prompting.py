@@ -65,7 +65,7 @@ class Order:
             plot_streamlines    = True
             vsc                 = "Te"
             ssc                 ="Te"
-            path                = r"~/numerical/amrvac/tests/cme_2.5D/data/run5/lvl2"
+            path                = r"/volume2/scratch/diond/amrvac/tests/cme_2.5D/data/run4/lvl2"
             #path                = r"~/Downloads/"
             index               = "0"
             slclim               = "0:0.08"
@@ -86,7 +86,7 @@ class Order:
             re  = "[1., 1., 2.]"
             wm  = 'a'
 
-            argv = ["python ", "-p", path, '--index', index, "-v", "--slice_scalar", slice_scalar, "-d", dimension, "--sl"]
+            argv = ["python ", "-p", path, '--index', index, "-v", "--slice_scalar", slice_scalar, "-d", dimension, "--log"]
             print(argv)
             self.readCommand(argv[1:])
 
@@ -219,7 +219,7 @@ class Order:
     def readCommand(self, argv):
         try:
             opts, args = getopt.getopt(argv, "hp:l:qvd:", ["help", "path=", "d=", "amr_level=", "ss=", "sl", 
-                                                       "vl", "vsc=", "ssc=", "index=", "sclim=", "log"
+                                                       "vl", "vsc=", "ssc=", "index=", "sclim=", "log",
                                                        "vlim=", "vclim=", "slclim=", "np=", "slice","slice_scalar=",
                                                         "dt=", "qsc=", "ray=", "rs=", "re=", "wm=", "ruler",
                                                         "filter_streamlines", "visrays=", "no_dat", "vector_scalar="])
@@ -413,7 +413,7 @@ class Order:
         message19   = "visualises the provided rays. Multiple rays can be provided in the following for: --visrays 'ray1 ray2'. Note that the rays should first be defined before it can be visualised."
         message20   = "if provided, dat files are not loaded in order to visualise streamlines. Note that this will disable visualisation features that a require a dat file."
         message21   = "if provided, a (projected) vector plot will be made in the slice plane (defined in the defaultSettings.json). Note that in the current version this is only applicable a horizontal plot."
-        message23   = "scale the data logarithmically"
+        message23   = "scale the data logarithmically. Currently, works only in 2D"
 
         th.Text( message0, prefix= prefix0)
         th.Text( message1, prefix= prefix1)

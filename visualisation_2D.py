@@ -46,7 +46,7 @@ class TwoD:
         label       = variable
         if self.dict_arg["log"]: 
             data  = np.log10(data)
-            label = r"$\log$\, {0:s}".format(variable)
+            label = r"$\log \,$ {0:s}".format(variable)
 
         # Figure Settings
         fig = plt.figure(figsize=(4,12))
