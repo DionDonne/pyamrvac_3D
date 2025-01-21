@@ -10,7 +10,14 @@
     "zmin": "min",
     "zmax": "max",
 
-    "2.#################################": "visualisation",
+
+    "2.#################################": "visualisation 2D",
+    "Nx1vec": 10,
+    "Nx2vec": 50,
+    "uniform_length_vectors": "True",
+    "vector_width": 0.05,
+
+    "3.#################################": "visualisation 3D",
 
     "pdf":"False",
     "show_time": "True",

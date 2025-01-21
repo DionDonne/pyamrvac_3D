@@ -10,6 +10,7 @@ import errorhandling     as eh
 import matplotlib.pyplot as plt
 import matplotlib as mpl
 from mpl_toolkits.axes_grid1 import make_axes_locatable
+import yt
 #%matplotlib widget
 
 class TwoD:
@@ -35,15 +36,48 @@ class TwoD:
         
         # If only one file has to be processed, it is in the dictionary
         else: self.index = dict_arguments["index"][0]
-    
+
+    def makeVectors(self, x1_range, x2_range):
+        Nx1 = self.dict_dft["Nx1vec"]
+        Nx2 = self.dict_dft["Nx2vec"]
+
+        x1_array = np.linspace(x1_range[0], x1_range[1], Nx1)
+        x2_array = np.linspace(x2_range[0], x2_range[1], Nx2)
+
+        X1, X2 = np.meshgrid(x1_array, x2_array)
+
+        vector_scalar_format = self.dict_arg["vector_scalar"] + "{0:d}"
+        v1_string = vector_scalar_format.format(1)
+        v2_string = vector_scalar_format.format(2)
+
+        V1        = np.zeros_like(X1)
+        V2        = np.zeros_like(X2)
+        for j in range(Nx2):
+            for i in range(Nx1):
+                coordinate = np.array([x1_array[i], x2_array[j], 0.5], dtype=float) # In 2.5D, the last coordinate goes from 0 to 1
+                ds_point   = self.dat.ds.point(coordinate)
+                V1[j, i]   = float(ds_point[v1_string][0])
+                V2[j, i]   = float(ds_point[v2_string][0])
+        
+        norm     = np.sqrt(V1**2 + V2**2) 
+        if not self.dict_dft["uniform_length_vectors"]: norm = np.max(norm)
+
+        V1   = V1 / norm
+        V2   = V2 / norm
+        return np.array([X1, X2, V1, V2])
+
     def makePlot(self, image_dir):
         # Loading the data        
-        variable    = self.dict_arg["slice_scalar"]
-        unit_length = float(self.dat.ds.length_unit)
-        x_dat        = self.dat.full_ad["x"] / unit_length
-        y_dat        = self.dat.full_ad["y"] / unit_length
-        data        = self.dat.full_ad[variable]
-        label       = variable
+        variable        = self.dict_arg["slice_scalar"]
+        unit_length     = float(self.dat.ds.length_unit)
+        x1_dat           = self.dat.full_ad["x"] / unit_length
+        x2_dat           = self.dat.full_ad["y"] / unit_length
+
+        x1_range         = np.array([np.min(x1_dat)*0.999, np.max(x1_dat)*1.001], dtype=float)
+        x2_range         = np.array([np.min(x2_dat)*0.999, np.max(x2_dat)*1.001], dtype=float)
+
+        data            = self.dat.full_ad[variable]
+        label           = variable
         if self.dict_arg["log"]: 
             data  = np.log10(data)
             label = r"$\log \,$ {0:s}".format(variable)
@@ -64,7 +98,7 @@ class TwoD:
             vmax =  1.0
 
         levels = np.linspace(vmin, vmax, 1024)
-        c = ax.tricontourf(x_dat, y_dat, data, levels=levels, cmap="Spectral", vmin=vmin, vmax=vmax, extend="both")
+        c = ax.tricontourf(x1_dat, x2_dat, data, levels=levels, cmap="Spectral", vmin=vmin, vmax=vmax, extend="both")
         
         # colorbar 
         # create an axes on the right side of ax. The width of cax will be 5%
@@ -78,17 +112,22 @@ class TwoD:
             slData         = sl.Streamlines(self.pathObject, self.index, self.dict_dft)
             data_dict_sl   = slData.retrieveStreamLines()
             for j in range(len(data_dict_sl)):
-                x_sl = data_dict_sl[j]["x"]
-                y_sl = data_dict_sl[j]["y"]
-                ax.plot(x_sl, y_sl, linewidth=0.3, color="black")
+                x1_sl = data_dict_sl[j]["x"]
+                x2_sl = data_dict_sl[j]["y"]
+                ax.plot(x1_sl, x2_sl, linewidth=0.3, color="black")
 
-            
+          
+        if self.dict_arg["plot_vector"]: 
+            X1, X2, V1, V2 = self.makeVectors(x1_range, x2_range)
+            ax.quiver(X1, X2, V1, V2)
+
         # Save
+        ax.set_title("t = {0:0.1f} min".format(self.dat.getTime() / 60.0))
         ax.set_xlabel("$x$ [Mm]")
         ax.set_ylabel("$y$ [Mm]")
         ax.set_aspect("equal")
-        ax.set_xlim(np.min(x_dat), np.max(x_dat))
-        ax.set_ylim(0,np.max(y_dat))
+        ax.set_xlim(*x1_range)
+        ax.set_ylim(*x2_range)
 
         variable_output_path = os.path.join(image_dir, variable)
         if not os.path.isdir(variable_output_path): os.makedirs(variable_output_path)

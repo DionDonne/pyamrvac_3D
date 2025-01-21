@@ -65,7 +65,7 @@ class Order:
             plot_streamlines    = True
             vsc                 = "Te"
             ssc                 ="Te"
-            path                = r"/volume2/scratch/diond/amrvac/tests/cme_2.5D/data/run4/lvl2"
+            path                = r"/volume2/scratch/diond/amrvac/tests/cme_2.5D/data/run2/lvl2"
             #path                = r"~/Downloads/"
             index               = "0"
             slclim               = "0:0.08"
@@ -76,7 +76,7 @@ class Order:
             slice_scalar        = "b1"
             amr_level           = 1
             visrays             = "ycenter"
-            vector_scalar       = "btot"
+            vector_scalar       = "v"
 
             # Debugging quantisation
             dt  = 'dt'
@@ -86,7 +86,7 @@ class Order:
             re  = "[1., 1., 2.]"
             wm  = 'a'
 
-            argv = ["python ", "-p", path, '--index', index, "-v", "--slice_scalar", slice_scalar, "-d", dimension, "--log"]
+            argv = ["python ", "-p", path, '--index', index, "-v", "--slice_scalar", slice_scalar, "-d", dimension, "--vector_scalar", vector_scalar]
             print(argv)
             self.readCommand(argv[1:])
 

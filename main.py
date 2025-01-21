@@ -13,6 +13,7 @@ import subprocess
 import multiprocessing, functools
 import numpy as np
 import time
+import matplotlib as mpl
 
 default_settings_path   = "defaultSettings.json"
 default_settings        = jp.JSON(default_settings_path).json_dict
@@ -73,6 +74,8 @@ if arguments_dictionary["quantify"]:
             if os.path.isfile(data_path): os.remove(data_path)
 
 def main():
+    if "dion" in path_data: loadTimesNewRoman()
+
     t1 = time.time()
     t2 = 0
     if all(user_index == -1) or (index1 < index2):
@@ -218,6 +221,13 @@ def animate(start_number=0):
                                             "{0:s}".format(animation_path), 
                                             ])
             cmd_ffmpeg.wait()
+    
+def loadTimesNewRoman():
+    # Locations of system fonts to find Times New Roman again
+    fontpath = "/volume1/scratch/diond/onedrive/Jupyter Notebooks/Matplotlib Settings"
+    font_files = mpl.font_manager.findSystemFonts(fontpaths=fontpath)
+    for font_file in font_files:
+        mpl.font_manager.fontManager.addfont(font_file)
 
 if __name__=="__main__":
     if screenshots is not None:
