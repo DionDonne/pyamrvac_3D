@@ -54,7 +54,7 @@ time_array_1D           = np.zeros(len(datList))
 variable_array_1D       = np.zeros(len(datList))
 
 dimension               = arguments_dictionary["dimension"]
-image_dir               = os.path.join(path_data, "png/{0:d}D".format(dimension))
+image_dir               = os.path.join(path_data, "png/{0:.1f}D".format(dimension))
 
 
 # Delete existing data files that will be processed
@@ -74,6 +74,7 @@ if arguments_dictionary["quantify"]:
             if os.path.isfile(data_path): os.remove(data_path)
 
 def main():
+    # Not beautiful coding I know
     if "dion" in path_data: loadTimesNewRoman()
 
     t1 = time.time()
@@ -86,33 +87,21 @@ def main():
             index_min = 0
             index_max = 0
             if plot_volume: index_max = int(len(datList)  - 1)
-            else:
-                index_max = int(N_datfiles  - 1)
+            else:           index_max = int(N_datfiles  - 1)
 
         else:
             index_min = index1
             index_max = index2
 
-        index_list = np.arange(index_min, index_max + 1, dtype=int)
-            
-        # For parallel processing, we need to use the map-expression. It only allows one argument
-        # so we dump everything in a list 
-        number_processes    = len(index_list)
-        user_number_cores   = arguments_dictionary["np"]
-        number_cores        = min(user_number_cores, number_processes)
-        print(number_cores)
-        with multiprocessing.Pool(number_cores) as p:
-            processes = p.imap(functools.partial(processData, index_min=index_min, index_max=index_max),
-                               index_list)
-            p.close()
-            p.join()
+        for index in range(index_min, index_max + 1):
+            processData(index, index_min=index_min, index_max=index_max)
 
         
         t2 = time.time()
         if arguments_dictionary['visualise'] and default_settings["animate"]:
             print("-"*100)  
             print("Merging images to produce an animation.")
-            animate(start_number=index_min)
+            animate(start_number=0)
 
 
     else:
@@ -148,7 +137,7 @@ def processData(index, index_min=-1, index_max=-1):
         quant_object    = qs.Quant(datFile, pathObject, arguments_dictionary, default_settings, path_data, index)
 
     if arguments_dictionary["visualise"]:
-        if arguments_dictionary["dimension"] == 2:
+        if arguments_dictionary["dimension"] in (2, 2.5):
             visualiseDat = vz2.TwoD(pathObject, datFile, arguments_dictionary, default_settings, index=index, quant=quant_object)
             visualiseDat.makePlot(image_dir)
 
@@ -205,6 +194,8 @@ def animate(start_number=0):
     if screenshots is not None:
         for screenshot in screenshots:
             image_path              = os.path.join(image_dir, screenshot)
+            if dimension in (2, 2.5): image_path = os.path.join(image_dir, arguments_dictionary["slice_scalar"])
+
             animation_path          = os.path.join(image_path, "animation.mp4")
             images_path_format      = os.path.join(image_path, "data%04d.png")
 

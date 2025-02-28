@@ -37,12 +37,12 @@ class TwoD:
         # If only one file has to be processed, it is in the dictionary
         else: self.index = dict_arguments["index"][0]
 
-    def makeVectors(self, x1_range, x2_range):
+    def makeVectors(self, boundaries):
         Nx1 = self.dict_dft["Nx1vec"]
         Nx2 = self.dict_dft["Nx2vec"]
-
-        x1_array = np.linspace(x1_range[0], x1_range[1], Nx1)
-        x2_array = np.linspace(x2_range[0], x2_range[1], Nx2)
+        
+        x1_array = np.linspace(boundaries[0, 0], boundaries[0, 1], Nx1)
+        x2_array = np.linspace(boundaries[1, 0], boundaries[1, 1], Nx2)
 
         X1, X2 = np.meshgrid(x1_array, x2_array)
 
@@ -73,39 +73,42 @@ class TwoD:
         x1_dat           = self.dat.full_ad["x"] / unit_length
         x2_dat           = self.dat.full_ad["y"] / unit_length
 
-        x1_range         = np.array([np.min(x1_dat)*0.999, np.max(x1_dat)*1.001], dtype=float)
-        x2_range         = np.array([np.min(x2_dat)*0.999, np.max(x2_dat)*1.001], dtype=float)
+        boundaries     = self.dat.getBoundariesCuttedGrid()
+        boundaries_vec = self.dat.getBoundariesCuttedGrid()
+        boundaries_vec[:, 0] += self.dat.calcSmallestDifferential() / 2. 
+        boundaries_vec[:, 1] -= self.dat.calcSmallestDifferential() / 2.
 
         data            = self.dat.full_ad[variable]
-        label           = variable
+        label           = r"{0:s} [{1:s}]".format(variable, self.dat.getUnit(variable))
         if self.dict_arg["log"]: 
             data  = np.log10(data)
-            label = r"$\log \,$ {0:s}".format(variable)
+            label           = r"$\log \,$ {0:s} [{1:s}]".format(variable, self.dat.getUnit(variable))
 
         # Figure Settings
         fig = plt.figure(figsize=(4,12))
         ax  = fig.add_subplot()
 
 
-        vmin = float(np.min(data))
-        vmax = float(np.max(data))
+        vmin = np.round(float(np.min(data)), 5)
+        vmax = np.round(float(np.max(data)), 5)
         if (self.dict_arg["slclim"] is not None): 
             vmin = self.dict_arg["slclim"][0]
             vmax = self.dict_arg["slclim"][1]
 
-        if (vmin == vmax): 
-            vmin = -1.0
-            vmax =  1.0
+        if vmin == vmax: 
+            vmin = vmin - 1.e-5
+            vmax = vmin + 1.e-5
 
         levels = np.linspace(vmin, vmax, 1024)
-        c = ax.tricontourf(x1_dat, x2_dat, data, levels=levels, cmap="Spectral", vmin=vmin, vmax=vmax, extend="both")
-        
+        c = ax.tricontourf(x1_dat, x2_dat, data, levels=levels, cmap=self.dict_dft["cmap_slice"], vmin=vmin, vmax=vmax, extend="both")
+        if self.dict_dft["wireframe_slice"]: ax.triplot(x1_dat, x2_dat, color=self.dict_dft["wireframe_color"], linewidth=0.1)
+
         # colorbar 
         # create an axes on the right side of ax. The width of cax will be 5%
         # of ax and the padding between cax and ax will be fixed at 0.05 inch.
         divider = make_axes_locatable(ax)
         cax = divider.append_axes("right", size="5%", pad=0.05)
-        fig.colorbar(c, ax=ax, cax=cax, label=label, ticks=np.linspace(vmin,vmax, 6))
+        fig.colorbar(c, ax=ax, cax=cax, label=label, ticks=np.linspace(vmin,vmax, 6), format=self.dict_dft["colorbar_slice_label_format"])
 
         # Streamlines
         if self.dict_arg["plot_streamlines"]:
@@ -114,20 +117,20 @@ class TwoD:
             for j in range(len(data_dict_sl)):
                 x1_sl = data_dict_sl[j]["x"]
                 x2_sl = data_dict_sl[j]["y"]
-                ax.plot(x1_sl, x2_sl, linewidth=0.3, color="black")
+                ax.plot(x1_sl, x2_sl, linewidth=0.1, color="black")
 
           
         if self.dict_arg["plot_vector"]: 
-            X1, X2, V1, V2 = self.makeVectors(x1_range, x2_range)
-            ax.quiver(X1, X2, V1, V2)
+            X1, X2, V1, V2 = self.makeVectors(boundaries_vec)
+            ax.quiver(X1, X2, V1, V2, units="xy")
 
         # Save
-        ax.set_title("t = {0:0.1f} min".format(self.dat.getTime() / 60.0))
+        ax.set_title("t = {0:6.0f} {1:s}".format(self.dat.getTime(), self.dat.getUnit("time")))
         ax.set_xlabel("$x$ [Mm]")
         ax.set_ylabel("$y$ [Mm]")
         ax.set_aspect("equal")
-        ax.set_xlim(*x1_range)
-        ax.set_ylim(*x2_range)
+        ax.set_xlim(*boundaries[0,:])
+        ax.set_ylim(*boundaries[1,:])
 
         variable_output_path = os.path.join(image_dir, variable)
         if not os.path.isdir(variable_output_path): os.makedirs(variable_output_path)

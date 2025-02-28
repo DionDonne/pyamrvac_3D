@@ -60,12 +60,12 @@ class Order:
         # If ran from the IDE (for debugging)
         else: 
             # Debugging Visualisation
-            dimension           = 2
+            dimension           = 3
             plot_volume         = True
             plot_streamlines    = True
             vsc                 = "Te"
             ssc                 ="Te"
-            path                = r"/volume2/scratch/diond/amrvac/tests/cme_2.5D/data/run2/lvl2"
+            path                = r"/volume2/scratch/diond/amrvac/tests/cme_3D/data/run1/lvl1"
             #path                = r"~/Downloads/"
             index               = "0"
             slclim               = "0:0.08"
@@ -73,7 +73,7 @@ class Order:
             vclim               = "0.:1.8"
             np                  = 1
             ss                  = "ky_blob_2"
-            slice_scalar        = "b1"
+            slice_scalar        = "beta"
             amr_level           = 1
             visrays             = "ycenter"
             vector_scalar       = "v"
@@ -86,7 +86,7 @@ class Order:
             re  = "[1., 1., 2.]"
             wm  = 'a'
 
-            argv = ["python ", "-p", path, '--index', index, "-v", "--slice_scalar", slice_scalar, "-d", dimension, "--vector_scalar", vector_scalar]
+            argv = ["python ", "-p", path, '--index', index, "-v", "-d", dimension, "--sl", "--no_dat"]
             print(argv)
             self.readCommand(argv[1:])
 
@@ -104,7 +104,7 @@ class Order:
         user_path = fh.Path(self.path)
 
         # Basics
-        if self.dimension not in [1, 2, 3]: eh.Error().dimensionNotProvided()
+        if self.dimension not in [2, 2.5, 3]: eh.Error().dimensionNotProvided()
 
         if (not self.quantify) and (not self.visualise): eh.Error().quantifyOrVisualise()
 
@@ -237,7 +237,7 @@ class Order:
                 sys.exit()
 
             elif o == "-d":
-                self.dimension              = int(a)
+                self.dimension              = float(a)
 
             elif o == "--log":
                 self.log                    = True
@@ -392,7 +392,7 @@ class Order:
 
         message0    = "path of the directory."
         message1    = "flag to enable the visualisation the data"
-        message22   = "dimension of the data. Number should be either 2 or 3"
+        message22   = "dimension of the data. Number should be either 2, 2.5 or 3"
         message2    = "AMR level for regridding the volume data & plot. Default value is 1."
         message3    = "number of processes/cores to use for parallelisation."
         message4    = "if given, it disables the interactive window and captures a screenshot of the data. Press p in the interactive window to save camera settings.\n"

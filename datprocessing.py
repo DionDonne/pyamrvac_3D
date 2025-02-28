@@ -10,7 +10,7 @@ class Dat:
     # -- dict_dft (object):     dictionary with default settings 
     # -- enable_units (bool):   boolean to indicate whether units need to be enabled.
     # -- unit_list (list):      list with the correspondings units [length, temperature, number_density] 
-    def __init__(self, path, dict_arguments, default_settings, enable_units=True, unit_list=[]):
+    def __init__(self, path, dict_arguments, default_settings, enable_units=False, unit_list=[]):
         self.path           = path
         self.ds             = None
         self.full_ad        = None
@@ -61,12 +61,12 @@ class Dat:
             ds = yt.load(self.path, units_override=units, unit_system='cgs')
         
         else:
-            ds = yt.load(self.path)
+            ds = yt.load(self.path, unit_system="code")
 
         self.ds = ds
         
         # Add custom variables
-        self.addCustomFields()
+        if self.dict_arg["dimension"] >= 2.5: self.addCustomFields()
 
         # Unstructured Grid
         usr_amr_level = self.dict_arg["amr_level"]
@@ -88,22 +88,45 @@ class Dat:
         return [ds, ad]
 
     def addCustomFields(self):
-        # Current density magnitude
-        def _j(field, data):
-            return (
-                np.sqrt(
-                    data["amrvac", "j1"]**2
-                + data["amrvac", "j2"]**2
-                + data["amrvac", "j3"]**2
+        variables = self.getAllFields()
+
+
+        if "j1" in variables and "j2" in variables and "j3" in variables:
+            # Current density magnitude
+            def _j(field, data):
+                return (
+                    np.sqrt(
+                        data["amrvac", "j1"]**2
+                    + data["amrvac", "j2"]**2
+                    + data["amrvac", "j3"]**2
+                    )
                 )
+
+            self.ds.add_field(
+                name=("gas", "j"),
+                function=_j,
+                sampling_type="local",
+                units="auto"
             )
 
-        self.ds.add_field(
-            name=("gas", "j"),
-            function=_j,
-            sampling_type="local",
-            units="auto"
-        )
+            # Magnetic field magnitude
+            def _FLor(field, data):
+                F1 = data["amrvac", "j2"] * data["amrvac", "b3"] - data["amrvac", "j3"] * data["amrvac", "b2"]
+                F2 = data["amrvac", "j3"] * data["amrvac", "b1"] - data["amrvac", "j1"] * data["amrvac", "b3"]
+                F3 = data["amrvac", "j1"] * data["amrvac", "b2"] - data["amrvac", "j2"] * data["amrvac", "b1"]
+                
+                return (
+                    np.sqrt(
+                    F1**2 + F2**2 + F3**2
+                    )
+                )
+
+            self.ds.add_field(
+                name=("gas", "FLor"),
+                function=_FLor,
+                sampling_type="local",
+                units="auto"
+            )
 
         # Magnetic field magnitude
         def _B(field, data):
@@ -122,7 +145,49 @@ class Dat:
             units="auto"
         )
 
-        if "H" in self.getAllFields() and "Lambda" in self.getAllFields():
+        if self.get_mhd_energy(): 
+            
+            # Pressure
+            def _p(field,data):
+                e   = np.array(data["amrvac", "e"])
+                return e * (self.ds.parameters["gamma"] - 1.)
+
+            self.ds.add_field(
+                name=("gas", "p"),
+                function=_p,
+                sampling_type="local",
+                units="auto"
+                )
+
+        if "H0" in self.getAllFields() and "H1" in self.getAllFields() and "Lambda" in self.getAllFields():
+            # Net heating
+            def _netheat(field, data):
+                return (
+                    np.array(data["amrvac", "H0"]) + np.array(data["amrvac", "H1"]) - np.array(data["amrvac", "Lambda"])
+                )
+
+            self.ds.add_field(
+                name=("gas", "netheat"),
+                function=_netheat,
+                sampling_type="local",
+                units="auto"
+            )
+
+        elif "H0" in self.getAllFields() and "Lambda" in self.getAllFields():
+            # Net heating
+            def _netheat(field, data):
+                return (
+                    np.array(data["amrvac", "H0"]) - np.array(data["amrvac", "Lambda"])
+                )
+
+            self.ds.add_field(
+                name=("gas", "netheat"),
+                function=_netheat,
+                sampling_type="local",
+                units="auto"
+            )
+
+        elif "H" in self.getAllFields() and "Lambda" in self.getAllFields():
             # Net heating
             def _netheat(field, data):
                 return (
@@ -349,6 +414,23 @@ class Dat:
         
         return factor
 
+    def getUnit(self, variable):
+        unit = ""
+        if not self.enable_units: unit = r"$\mathrm{code} \ \mathrm{unit}$"
+        else:
+            if variable == "rho": unit = r"$\mathrm{g} \,cdot \, \mathrm{cm}^{-3})$"
+            elif variable in ("b1", "b2", "b3"): unit = r"$\mathrm{G}$"
+            elif variable in ("m1", "m2", "m3"): unit = r"$\mathrm{g} \,cdot \, \mathrm{cm}^{-2}) \,cdot \, \mathrm{s}^{-1})$"
+            elif variable in ("v1", "v2", "v3"): unit = r"$\mathrm{cm} \,cdot \, \mathrm{s}^{-1})$"
+            elif variable == "Te": unit = r"$\mathrm{MK}$"
+            elif variable == "beta": unit = r""
+            elif variable in "p": unit = r"$\mathrm{dyne} \,cdot \, \mathrm{cm^{-2}}$"
+            elif variable == "time": unit = r"$\mathrm{s}$"
+            else:
+                print("Variable has no assigned unit. Setting unit to zero.")
+                unit = ""
+            
+        return unit
 
     # Return all the fields
     def getAllFields(self):
@@ -363,12 +445,14 @@ class Dat:
         return variables
 
     def get_mhd_energy(self):
-        return "p" in self.getAllFields()
+        return "e" in self.getAllFields()
 
     # Get the current time of the data
     def getTime(self):
-        return float(self.ds.current_time) * float(self.ds.time_unit)
-
+        time = float(self.ds.current_time) * float(self.ds.time_unit) 
+        if not self.enable_units: time = self.ds.parameters["time"]
+        return time
+    
     # Transforms the yt object into a readable numpy object by creating a uniform mesh. 
     # Arguments are:
     # -- level_amrvac (int): level of the AMR as noted in the .par file

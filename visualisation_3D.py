@@ -467,7 +467,7 @@ class ThreeD:
         else:
             print("Since no data file has been loaded, the time & bounds cannot be displayed.")
 
-        plotter.set_background(self.dict_dft["background_colour"])
+        plotter.set_background(self.dict_dft["background_color"])
 
 
         self.save_camera_settings(plotter, screenshot)

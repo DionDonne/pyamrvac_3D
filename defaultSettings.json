@@ -5,7 +5,7 @@
     "xmax": "max",
 
     "ymin": "min",
-    "ymax": 2.0,
+    "ymax": 30.0,
 
     "zmin": "min",
     "zmax": "max",
@@ -13,9 +13,8 @@
 
     "2.#################################": "visualisation 2D",
     "Nx1vec": 10,
-    "Nx2vec": 50,
+    "Nx2vec": 10,
     "uniform_length_vectors": "True",
-    "vector_width": 0.05,
 
     "3.#################################": "visualisation 3D",
 
@@ -27,14 +26,14 @@
     "textbox_font_size": 60.0,
     "textbox_format": "Time (min): {0:5.1f}",
     "time_factor":"60.0",
-    "background_colour":"white",
+    "background_color":"white",
 
     "cmap_volume": "viridis",
-    "cmap_slice": "Spectral",
+    "cmap_slice": "Spectral_r",
     "cmap_streamlines": "Greys",
 
     "n_slices": 1,
-    "slice_coordinate_plane": [[0.0, 1.0, 0.0], [1.0, 0.0, 0.0], [1.0, 0.0, 0.0], [1.0, 0.0, 0.0], [0.0, 0.0, 1.0], [0.0, 0.0, 1.0], [0.0, 0.0, 1.0]],
+    "slice_coordinate_plane": [[0.0, 1.0, 0.0], [0.0, 0.0, 1.0], [1.0, 0.0, 0.0], [1.0, 0.0, 0.0], [0.0, 0.0, 1.0], [0.0, 0.0, 1.0], [0.0, 0.0, 1.0]],
     "slice_origin": [[0.0, 0.001, 0.0],  [0.0, 0.001, 0.0], [-19.99, 0.001, 0.0], [19.99, 0.001, 0.00], [0.0, 0.001, -99.99], [0.0, 0.001, 99.99], [0.0, 10.0, 99.99]],
     "slice_offset": "True",
 
@@ -58,7 +57,7 @@
     "show_grid": "False",
     "wireframe_vl": "False",
     "wireframe_slice": "False",
-    "wireframe_color": "green",
+    "wireframe_color": "black",
 
     "colorbar_slice" : "True",
     "colorbar_volume": "True",
@@ -77,7 +76,7 @@
     "colorbar_label_font_size": 50,
     "colorbar_vertical": "False",
     "colorbar_outline": "False",
-    "colorbar_slice_label_format": "%.2f",
+    "colorbar_slice_label_format": "%.1f",
     "colorbar_volume_label_format": "%.2f",
     "colorbar_streamlines_label_format": "%.2f",
     "colorbar_font": "times",
