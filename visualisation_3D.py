@@ -111,16 +111,21 @@ class ThreeD:
         else:
             if self.dat.enable_units: 
                 if self.dat.getGeometry() == 'cartesian':   corners = corners / float(self.dat.ds.length_unit)
-                elif self.dat.getGeometry() == 'spherical': 
+                elif self.dat.getGeometry() == 'spherical' or self.dat.getGeometry() == 'polar': corners[:, 0] = corners[:, 0] / float(self.dat.ds.length_unit)
+                else: eh.Error().notImplemented()
 
-                    # Transform to Cartesian coordinates
-                    x = corners[:, 0] * np.sin(corners[:, 1]) * np.cos(corners[:, 2]) / float(self.dat.ds.length_unit)
-                    y = corners[:, 0] * np.sin(corners[:, 1]) * np.sin(corners[:, 2]) / float(self.dat.ds.length_unit)
-                    z = corners[:, 0] * np.cos(corners[:, 1])  / float(self.dat.ds.length_unit)
+                x, y, z = self.dat.coordinateToCartesian(corners[:, 0], corners[:, 1] , corners[:, 2]) 
 
-                    corners[:, 0] = x
-                    corners[:, 1] = y
-                    corners[:, 2] = z
+                corners[:, 0] = x
+                corners[:, 1] = y
+                corners[:, 2] = z
+
+            else:
+                x, y, z = self.dat.coordinateToCartesian(corners[:, 0], corners[:, 1] , corners[:, 2]) 
+
+                corners[:, 0] = x
+                corners[:, 1] = y
+                corners[:, 2] = z
 
             celltypes           = np.empty(len(cell_references), dtype=np.uint8)
             celltypes[:]        = pv.CellType.HEXAHEDRON
@@ -172,29 +177,19 @@ class ThreeD:
 
         slices = []
 
-        if self.dat.getGeometry() == 'cartesian':
-            for i in range(self.dict_dft["n_slices"]):
-                slice_bounds    = self.dat.calcSliceBounds(i)
-                cut_ad          = self.dat.clipLocation(self.dict_arg["amr_level"])
-                mesh            = self.createUnstructuredMesh(cut_ad, "slice", overwrite_mesh=False) 
-                plane           = np.array(self.dict_dft["slice_coordinate_plane"][i]) 
-                coordinates     = np.array(self.dict_dft["slice_origin"][i])
+        for i in range(self.dict_dft["n_slices"]):
+            slice_bounds    = self.dat.calcSliceBounds(i)
+            cut_ad          = self.dat.clipLocation(self.dict_arg["amr_level"])
+            mesh            = self.createUnstructuredMesh(cut_ad, "slice", overwrite_mesh=False) 
+            plane           = np.array(self.dict_dft["slice_coordinate_plane"][i]) 
+            coordinates     = np.array(self.dict_dft["slice_origin"][i])
+            coordinates     = self.dat.coordinateToCartesian(*coordinates)
+            if self.dat.getGeometry() != "cartesian": print("Note that the coordinate planes are in the x, y and z plane which is also the case for spherical and polar data.")
 
-                if self.dict_dft["slice_offset"]: coordinates += 0.001
-                
-                slice = mesh.slice(normal=plane, origin=coordinates)
-                slices.append(slice)
-
-        elif self.dat.getGeometry() == 'spherical':
-            for i in range(self.dict_dft["n_slices"]):
-                mesh            = self.createUnstructuredMesh(self.dat.full_ad, "slice", overwrite_mesh=False) 
-                plane           = np.array(self.dict_dft["slice_coordinate_plane"][i]) 
-                coordinates     = np.array(self.dict_dft["slice_origin"][i])
-
-                if self.dict_dft["slice_offset"]: coordinates += 0.001
-                
-                slice = mesh.slice(normal=plane, origin=coordinates)
-                slices.append(slice)
+            if self.dict_dft["slice_offset"]: coordinates += 0.001
+            
+            slice = mesh.slice(normal=plane, origin=coordinates)
+            slices.append(slice)
 
         self.slices = slices
 
@@ -572,25 +567,8 @@ class ThreeD:
         inDomain        = True
         seeds           = self.dict_dft["slice_origin"]
         n_slices        = self.dict_dft["n_slices"]
-        xmin            = self.dict_dft["xmin"]
-        xmax            = self.dict_dft["xmax"]
-        ymin            = self.dict_dft["ymin"]
-        ymax            = self.dict_dft["ymax"]
-        zmin            = self.dict_dft["zmin"]
-        zmax            = self.dict_dft["zmax"]
-
-        bounds_grid     = self.dat.getBoundariesCuttedGrid() 
-        
-        #if self.dat.getGeometry() == "cartesian":
-        #    bounds_grid[:]  /=  float(self.dat.ds.length_unit)  
-
-        if self.dat.getGeometry() == "spherical":
-            r_max            = bounds_grid[0, 1]          
-
-            bounds_grid[0, :]       = [-r_max, r_max]
-            bounds_grid[1, :]       = [-r_max, r_max]
-            bounds_grid[2, :]       = [-r_max, r_max]
-        
+        bounds_grid     = self.dat.getBoundariesCuttedGrid()         
+           
         for i in range(n_slices):
             seed_i = seeds[i]
 
@@ -610,8 +588,8 @@ class ThreeD:
 
     # Returns the physical boundaries of the cutted grid
     def getConfinedBoundaries(self):
-        user_bounds_lower = np.array([self.dict_dft["xmin"], self.dict_dft["ymin"], self.dict_dft["zmin"]])
-        user_bounds_upper = np.array([self.dict_dft["xmax"], self.dict_dft["ymax"], self.dict_dft["zmax"]])
+        user_bounds_lower = np.array([self.dict_dft["x1min"], self.dict_dft["x2min"], self.dict_dft["x3min"]])
+        user_bounds_upper = np.array([self.dict_dft["x1max"], self.dict_dft["x2max"], self.dict_dft["x3max"]])
         lower_bounds      = np.array(self.mesh_sl.bounds[0::2])
         upper_bounds      = np.array(self.mesh_sl.bounds[1::2])
         boundaries        = np.zeros((3, 2))

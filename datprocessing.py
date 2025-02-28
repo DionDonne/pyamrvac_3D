@@ -32,13 +32,36 @@ class Dat:
     def getCoordinates(self, string=True):
         coordinates = None
         geometry = self.getGeometry()
-        if geometry == "cartesian":   coordinates = ["x", "y", "z", "dx", "dy", "dz"]
-        elif geometry == "spherical": coordinates = ["r", "theta", "phi", "dr", "dtheta", "dphi"]
+        if geometry == "cartesian":     coordinates = ["x", "y", "z", "dx", "dy", "dz"]
+        elif geometry == "spherical":   coordinates = ["r", "theta", "phi", "dr", "dtheta", "dphi"]
+        elif geometry == "polar":       coordinates = ["r", "theta", "z", "dr", "dtheta", "dz"]
 
         coordinates = np.array(coordinates)
         return coordinates
 
 
+    def coordinateToCartesian(self, x1, x2, x3):
+        geometry = self.getGeometry()
+
+        x, y, z = None, None, None
+
+        if geometry == "cartesian":
+            x, y, z = x1, x2, x3
+
+        elif geometry == "polar": 
+            x = x1 * np.cos(x2)
+            y = x1 * np.sin(x2)
+            z = x3
+
+        elif geometry == "spherical":
+            x = x1 * np.sin(x2) * np.cos(x3)
+            y = x1 * np.sin(x2) * np.sin(x3)
+            z = x1 * np.cos(x2)
+
+        else:
+            eh.Error().notImplemented()
+
+        return np.array([x, y, z])
 
     # Loads the .dat files of amrvac using yt. Arguments are 
     # -- enableUnit (boolean): enable units or not
@@ -341,8 +364,8 @@ class Dat:
     # Initialise class variables
     def initialiseVariables(self):
         # Check if user assigned the bounds of the system
-        lower_bounds = np.array([self.dict_dft["xmin"], self.dict_dft["ymin"], self.dict_dft["zmin"]])
-        upper_bounds = np.array([self.dict_dft["xmax"], self.dict_dft["ymax"], self.dict_dft["zmax"]])
+        lower_bounds = np.array([self.dict_dft["x1min"], self.dict_dft["x2min"], self.dict_dft["x3min"]])
+        upper_bounds = np.array([self.dict_dft["x1max"], self.dict_dft["x2max"], self.dict_dft["x3max"]])
         if (all(lower_bounds) != "min") or (all(upper_bounds) != "max"): 
             self.clipLocation(self.dict_arg['amr_level'], permanent=True)
 
@@ -501,12 +524,8 @@ class Dat:
         lower_bounds    = np.zeros(3)
         upper_bounds    = np.zeros(3)
 
-        lower_bounds[:]    = np.array(self.ds.domain_left_edge, dtype=float)  
+        lower_bounds[:]    = np.array(self.ds.domain_left_edge, dtype=float) 
         upper_bounds[:]    = np.array(self.ds.domain_right_edge, dtype=float)
-
-        #if self.getGeometry() == "cartesian":
-        #    lower_bounds[:] *= float(self.ds.length_unit) 
-        #    upper_bounds[:] *= float(self.ds.length_unit)
 
         # Transform into a (N, 2) matrix, depending on the dimensions N
         boundaries      = np.zeros((len(lower_bounds), 2))
@@ -521,8 +540,9 @@ class Dat:
         lower_bounds = boundaries[:, 0]
         upper_bounds = boundaries[:, 1]
 
-        user_bounds_lower = np.array([self.dict_dft["xmin"], self.dict_dft["ymin"], self.dict_dft["zmin"]])
-        user_bounds_upper = np.array([self.dict_dft["xmax"], self.dict_dft["ymax"], self.dict_dft["zmax"]])
+
+        user_bounds_lower = np.array([self.dict_dft["x1min"], self.dict_dft["x2min"], self.dict_dft["x3min"]])
+        user_bounds_upper = np.array([self.dict_dft["x1max"], self.dict_dft["x2max"], self.dict_dft["x3max"]])
 
         # Check if user bounds are compatible with grid bounds
         if user_bounds_lower[0] != "min":  lower_bounds[0] = max(float(user_bounds_lower[0]), lower_bounds[0])
@@ -768,8 +788,8 @@ class Dat:
     def clipLocation(self, amr_level, ad = None, permanent = False):
         unit_length         = float(self.ds.length_unit)
         boundaries          = self.getBoundariesCuttedGrid()
-        xmin, ymin, zmin    = boundaries[:, 0] 
-        xmax, ymax, zmax    = boundaries[:, 1] 
+        x1min, x2min, x3min    = boundaries[:, 0] 
+        x1max, x2max, x3max    = boundaries[:, 1] 
 
         cut_ad = self.full_ad
         if ad is not None: cut_ad = ad
@@ -778,30 +798,30 @@ class Dat:
 
         # Unstructured Grid
         if amr_level == -1:
-            cut_ad = cut_ad.cut_region(['(obj["{0:s}"] > {1:f})'.format(x1_str, float(xmin)*unit_length)])
-            cut_ad = cut_ad.cut_region(['(obj["{0:s}"] > {1:f})'.format(x2_str, float(ymin)*unit_length)])
-            cut_ad = cut_ad.cut_region(['(obj["{0:s}"] > {1:f})'.format(x3_str, float(zmin)*unit_length)])
+            cut_ad = cut_ad.cut_region(['(obj["{0:s}"] > {1:f})'.format(x1_str, float(x1min)*unit_length)])
+            cut_ad = cut_ad.cut_region(['(obj["{0:s}"] > {1:f})'.format(x2_str, float(x2min)*unit_length)])
+            cut_ad = cut_ad.cut_region(['(obj["{0:s}"] > {1:f})'.format(x3_str, float(x3min)*unit_length)])
 
-            cut_ad = cut_ad.cut_region(['(obj["{0:s}"] < {1:f})'.format(x1_str, float(xmax)*unit_length)])
-            cut_ad = cut_ad.cut_region(['(obj["{0:s}"] < {1:f})'.format(x2_str, float(ymax)*unit_length)])
-            cut_ad = cut_ad.cut_region(['(obj["{0:s}"] < {1:f})'.format(x3_str, float(zmax)*unit_length)])
+            cut_ad = cut_ad.cut_region(['(obj["{0:s}"] < {1:f})'.format(x1_str, float(x1max)*unit_length)])
+            cut_ad = cut_ad.cut_region(['(obj["{0:s}"] < {1:f})'.format(x2_str, float(x2max)*unit_length)])
+            cut_ad = cut_ad.cut_region(['(obj["{0:s}"] < {1:f})'.format(x3_str, float(x3max)*unit_length)])
 
         # Uniform Grid
         else:
             mask    = np.ones(shape=cut_ad[x1_str].size, dtype=bool)
             
-            mask_tmp_x  = cut_ad[x1_str] > float(xmin)*unit_length
+            mask_tmp_x  = cut_ad[x1_str] > float(x1min)*unit_length
             mask        = mask & mask_tmp_x
-            mask_tmp_y  = cut_ad[x2_str] > float(ymin)*unit_length
+            mask_tmp_y  = cut_ad[x2_str] > float(x2min)*unit_length
             mask        = mask & mask_tmp_y
-            mask_tmp_z  = cut_ad[x3_str] > float(zmin)*unit_length
+            mask_tmp_z  = cut_ad[x3_str] > float(x3min)*unit_length
             mask        = mask & mask_tmp_z
 
-            mask_tmp_x    = cut_ad[x1_str] < float(xmax)*unit_length
+            mask_tmp_x    = cut_ad[x1_str] < float(x1max)*unit_length
             mask        = mask & mask_tmp_x
-            mask_tmp_y    = cut_ad[x2_str] < float(ymax)*unit_length
+            mask_tmp_y    = cut_ad[x2_str] < float(x2max)*unit_length
             mask        = mask & mask_tmp_y
-            mask_tmp_z    = cut_ad[x3_str] < float(zmax)*unit_length
+            mask_tmp_z    = cut_ad[x3_str] < float(x3max)*unit_length
             mask        = mask & mask_tmp_z
 
             cut_ad = self.clipUniformGrid(cut_ad, mask)
@@ -874,12 +894,12 @@ class Dat:
         slice_cut_max       = slice_origin[direction_index] + dx
 
         # Create boundary array
-        slice_min_x = self.dict_dft["xmin"]
-        slice_max_x = self.dict_dft["xmax"]
-        slice_min_y = self.dict_dft["ymin"]
-        slice_max_y = self.dict_dft["ymax"]
-        slice_min_z = self.dict_dft["zmin"]
-        slice_max_z = self.dict_dft["zmax"]
+        slice_min_x = self.dict_dft["x1min"]
+        slice_max_x = self.dict_dft["x2max"]
+        slice_min_y = self.dict_dft["x3min"]
+        slice_max_y = self.dict_dft["x1max"]
+        slice_min_z = self.dict_dft["x2min"]
+        slice_max_z = self.dict_dft["x3max"]
 
         slice_bounds_min = [slice_min_x, slice_min_y, slice_min_z]
         slice_bounds_max = [slice_max_x, slice_max_y, slice_max_z]
