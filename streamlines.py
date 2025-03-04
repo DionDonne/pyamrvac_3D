@@ -1,4 +1,9 @@
 import numpy as np
+import yt
+from yt.visualization.api import Streamlines as ytstreamlines
+import errorhandling as eh
+import matplotlib.pyplot as plt
+
 class Streamlines:
     def __init__(self, pathObject, index, dict_dft):
         self.pathObject = pathObject
@@ -34,7 +39,11 @@ class Streamlines:
         for j, index_line in enumerate(indices_data):
             n_points        = 0
             index_next_line = 0
+
+            # If reading the data from the last streamline
             if j == n_lines - 1: index_next_line = len(data_sl["rho"])
+            
+            # Else, j automatically gives the starting index of the next line
             else:                index_next_line = indices_data[j + 1]
     
             n_points        = len(data_sl["rho"][index_line: index_next_line])
@@ -187,8 +196,6 @@ class Streamlines:
 
         return lines_npoints_indices
 
-
-
     # Add custom variable in streamlines, will extend to volume plot later
     def addCustomVariables(self, data_dict):
         variables = list(data_dict.keys())
@@ -272,11 +279,8 @@ class Streamlines:
 
         return [vertices_filtered, lines_filtered, data_dict_sl_filtered]
 
-
 def filter_condensation(data_dict_sl, data_index, n_points):
-    return np.min(data_dict_sl["Te"][data_index: data_index + n_points]) <= 0.1
-
-    
+    return np.min(data_dict_sl["Te"][data_index: data_index + n_points]) <= 0.1   
 
 def filter_topology(vertices, data_index, n_points, topology):
     # Additional variables
@@ -310,7 +314,6 @@ def filter_twist(vertices, data_index, n_points):
 
     return (circle1 <= R) #or (circle2 <= R)
 
-
 def filter_b3(data_dict_sl, data_index, n_points):
     b3min = -3.3
     
@@ -328,4 +331,102 @@ def filter_location(vertices, data_index, n_points):
 
     return correct_fieldline
 
+def calculateStreamlines(dat, dimension, index):
+
+    def getSeedPoints():
+        path_seeds = r"/Users/diond/numerical/amrvac/tests/cme_2.5D/seedPoints/seedPoints{0:04d}.txt".format(index)
+        seed_file  = open(path_seeds, "r").readlines()
+        
+        number_seeds = int(seed_file[0])
+        
+        seeds = np.zeros((number_seeds, 3))
+        for i in range(1,number_seeds+1):
+            seeds[i-1, :] = np.array(seed_file[i].split(), dtype=float)
+
+        return seeds
+
+
+    def filter_streamline_positions(streamline_positions):
+        # Remove excess zeroes
+        streamline_positions_filtered = streamline_positions[~np.all(streamline_positions == 0.0, axis=1)]
+
+        # Check domain
+        boundaries = dat.getBoundariesCuttedGrid()
+        lower_bounds = boundaries[:, 0]
+        upper_bounds = boundaries[:, 1]
+        index_break  = -1
+        for i, row in enumerate(streamline_positions_filtered):
+            if np.any(row < lower_bounds, axis=0) or np.any(upper_bounds < row, axis=0):
+                index_break = i
+                break
+        
+        streamline_positions_filtered = streamline_positions_filtered[:index_break]
+        return streamline_positions_filtered
+
+    # add streamlines, from https://chrishavlin.github.io/post/yt-vr-w-streamlines/
+    x_field = ("amrvac", "b1tot")
+    y_field = ("amrvac", "b2tot")
+    z_field = ("amrvac", "b3tot")
+
+    seeds       = getSeedPoints()
+    field_lines = None
+
+    dat.ds.force_periodicity()
+    if dimension == 2.0 or dimension == 2.5:
+        field_lines = ytstreamlines(
+            dat.ds, 
+            seeds, 
+            x_field, y_field, 
+            length=2.0*np.sqrt(dat.ds.domain_width[0]**2 + dat.ds.domain_width[1]**2),
+            get_magnitude=False    
+            )
     
+    elif dimension == 3.0:
+        field_lines = ytstreamlines(
+            dat.ds, 
+            seeds, 
+            x_field, y_field, z_field,
+            length=2.0*np.sqrt(dat.ds.domain_width[0]**2 + dat.ds.domain_width[1]**2 + dat.ds.domain_width[2]**2),
+            get_magnitude=False    
+            )
+    
+    else:
+        eh.Error().notImplemented()
+
+    field_lines.integrate_through_volume()
+
+
+    fig = plt.figure()
+    ax  = fig.add_subplot()
+    ax.set_xlim(-30,0)
+    data_lines = []
+    x1, x2, x3, dx1, dx2, dx3  = dat.getCoordinates()
+    for seed_index in range(len(seeds[3:5])):
+        print("Finding field values for the streamline of seed {0:d} out of {1:d}".format(seed_index, len(seeds)))
+        streamline           = field_lines.path(seed_index)
+        streamline_positions = np.array(streamline.positions, dtype=float)
+        streamline_positions = filter_streamline_positions(streamline_positions)
+
+        if len(streamline_positions) > 1:
+            line_data_dict = {}
+
+            field_values_streamline = dat.ds.find_field_values_at_points(dat.getAllFields(), streamline_positions)
+            for v, variable in enumerate(dat.getAllFields()):
+                if   variable == x1: line_data_dict[variable] = streamline_positions[:,0]
+                elif variable == x2: line_data_dict[variable] = streamline_positions[:,1]
+                elif variable == x3: line_data_dict[variable] = streamline_positions[:,2]
+                else: line_data_dict[variable] = np.array(field_values_streamline[v], dtype=float)
+
+            # Calculate arc length
+            coordinates = np.column_stack([line_data_dict[x1], line_data_dict[x2], line_data_dict[x3]])
+            dx  = np.gradient(coordinates, axis=0)
+            ds  = np.sqrt(np.sum(dx**2, axis=1))
+            s   = np.cumsum(ds)
+            
+            line_data_dict["s"] = s
+
+            data_lines.append(line_data_dict)
+
+    #writeStreamlines(data_lines)
+
+    plt.show()

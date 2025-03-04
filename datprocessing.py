@@ -29,7 +29,7 @@ class Dat:
     def getGeometry(self):
         return str(self.ds.geometry)
 
-    def getCoordinates(self, string=True):
+    def getCoordinates(self):
         coordinates = None
         geometry = self.getGeometry()
         if geometry == "cartesian":     coordinates = ["x", "y", "z", "dx", "dy", "dz"]

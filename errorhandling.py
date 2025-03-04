@@ -56,7 +56,7 @@ class Error:
         sys.exit()
 
     def noTxtFiles(self, index):
-        th.Text("Error: text file with index {0:04d} does not exist. Streamlines cannot be plotted.".format(index))
+        th.Text("Error: text file with index {0:04d} does not exist. Streamlines cannot be plotted. Streamlines can be calculated as well by adding the flag --calcsl. Make sure that the function getSeedPoints() in streamlines.py returns an array object. Note that --calcsl belongs to the quantify commands -q. See help message.".format(index))
         sys.exit()
 
     def allFilesNoScreenshot(self):
@@ -151,7 +151,7 @@ class Error:
         sys.exit()
 
     def qscOrRay(self):
-        th.Text("Error: No ray nor quantitative scalar is provided. Provide at least one.")
+        th.Text("Error: No ray nor quantitative scalar nor --calcsl is provided. Provide at least one.")
         sys.exit()
 
     def rayCoordinatesUnknown(self, unknown_rays, n_rs, n_re):

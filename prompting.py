@@ -48,6 +48,7 @@ class Order:
         self.ray_start                  = None
         self.ray_end                    = None
         self.write_mode                 = None
+        self.calcsl                     = False
 
         # Miscellaneous
         self.dat_loaded                 = True
@@ -60,12 +61,12 @@ class Order:
         # If ran from the IDE (for debugging)
         else: 
             # Debugging Visualisation
-            dimension           = 3
+            dimension           = 2.5
             plot_volume         = True
             plot_streamlines    = True
             vsc                 = "Te"
             ssc                 ="Te"
-            path                = r"/volume2/scratch/diond/amrvac/tests/nicolas"
+            path                = r"/Users/diond/numerical/amrvac/tests/cme_2.5D/data/run1/stochastic/lvl1"
             #path                = r"~/Downloads/"
             index               = "0"
             slclim               = "0:0.08"
@@ -86,7 +87,7 @@ class Order:
             re  = "[1., 1., 2.]"
             wm  = 'a'
 
-            argv = ["python ", "-p", path, '--index', index, "-v", "-d", dimension, "--slice_scalar", slice_scalar]
+            argv = ["python ", "-p", path, '--index', index, "-q", "-d", dimension, "--calcsl"]
             print(argv)
             self.readCommand(argv[1:])
 
@@ -135,6 +136,9 @@ class Order:
 
         if self.quantify:
 
+            if self.calcsl:
+                eh.Error().notImplemented()
+                
             if self.quantitative_scalar is None and self.ray is None:
                 eh.Error().qscOrRay()
 
@@ -198,9 +202,9 @@ class Order:
 
         # Multiple file processing
         if all(self.index != -1):
-            if (self.plot_volume or (self.data_type == "dt")) and not self.indexExists(self.index[0], "dat"): eh.Error().indexNotFound(self.index[0])
+            if (self.plot_volume or self.plot_slice or (self.data_type == "dt")) and not self.indexExists(self.index[0], "dat"): eh.Error().indexNotFound(self.index[0])
 
-            if (self.plot_volume or (self.data_type == "dt")) and not self.indexExists(self.index[1], "dat"): eh.Error().indexNotFound(self.index[1])
+            if (self.plot_volume or self.plot_slice or (self.data_type == "dt")) and not self.indexExists(self.index[1], "dat"): eh.Error().indexNotFound(self.index[1])
 
             if (self.plot_streamlines or (self.data_type == "sl")) and not self.indexTextExists(self.index[0]):
                 eh.Error().noTxtFiles(self.index[0])
@@ -222,7 +226,8 @@ class Order:
                                                        "vl", "vsc=", "ssc=", "index=", "sclim=", "log",
                                                        "vlim=", "vclim=", "slclim=", "np=", "slice","slice_scalar=",
                                                         "dt=", "qsc=", "ray=", "rs=", "re=", "wm=", "ruler",
-                                                        "filter_streamlines", "visrays=", "no_dat", "vector_scalar="])
+                                                        "filter_streamlines", "visrays=", "no_dat", "vector_scalar=",
+                                                        "calcsl"])
 
         except getopt.GetoptError as err:
             print()
@@ -339,6 +344,9 @@ class Order:
             elif o == "--vector_scalar":
                 self.vector_scalar          = str(a)
                 self.plot_vector            = True
+
+            elif o == "--calcsl":
+                self.calcsl                 = True
 
             else:
                 assert False, "unhandled option"
@@ -458,6 +466,7 @@ class Order:
         prefix6     = "                                  --dt: "
         prefix7     = "     (optional)                --index: "
         prefix8     = "     (optional)                   --wm: "
+        prefix9     = "     (optional)               --calcsl: "
 
         message0    = "path of the directory."
         message1    = "flag to enable the quantification the data"
@@ -468,6 +477,7 @@ class Order:
         message6    = "the data type to use. It takes on the values 'sl' (streamline) or 'dt' (dat). If multiple scalars and a single data type are provided, data type applies to all scalars. If multiple data types need to be processed, then mulitple data types need to be provided in the same way as '--qsc' and '--tt'."
         message7    = "if given, files with the corresponding indices between <int1>  and <int2> are processed. If only one file needs to be processed, only provide one integer, e.g. --index <int1>.\n If this flag is not enabled, all files within the directory will be processed."
         message8    = "write mode for the scalars. It can only take the values 'a' (append) or 'w' (write). If given, it will override the default settings and apply to all scalars."
+        message9    = "calculates the magnetic field lines in python using yt. Make sure that the function 'getSeedPoints()' in streamlines.py returns an (N x 3)-array object."
 
         th.Text(message0, prefix=prefix0)
         th.Text(message1, prefix=prefix1)
@@ -517,6 +527,7 @@ class Order:
         dictionary["ray_start"]                 = self.ray_start
         dictionary["ray_end"]                   = self.ray_end
         dictionary["write_mode"]                = self.write_mode
+        dictionary["calcsl"]                    = self.calcsl
 
         # Miscellaneous
         dictionary["dat_loaded"]                = self.dat_loaded

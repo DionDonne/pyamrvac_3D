@@ -7,6 +7,7 @@ import errorhandling as eh
 import jsonprocessing as jp
 import quantitativestudy as qs
 import visualisation_1D as vs1
+import streamlines as sl
 import os
 import json
 import subprocess
@@ -184,6 +185,9 @@ def processData(index, index_min=-1, index_max=-1):
 
                 print("Quantifying ray {0:s}".format(ray))
                 quant_object.calculate(ray_name=ray, ray_start=ray_start, ray_end=ray_end)
+
+        if arguments_dictionary["calcsl"]:
+            sl.calculateStreamlines(datFile, dimension, index)
 
         #if index == index_max: vs1.Plot1D(path_data, pathObject, time_array_1D, variable_array_1D, "prominence", default_settings)
 
