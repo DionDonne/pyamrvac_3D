@@ -9,7 +9,7 @@ import streamlines       as sl
 import errorhandling     as eh
 import matplotlib.pyplot as plt
 import matplotlib as mpl
-from mpl_toolkits.axes_grid1 import make_axes_locatable
+from mpl_toolkits.axes_grid1 import make_axes_locatable, AxesGrid
 import yt
 #%matplotlib widget
 
@@ -102,7 +102,7 @@ class TwoD:
         levels = np.linspace(vmin, vmax, 1024)
         c = ax.tricontourf(x1_dat, x2_dat, data, levels=levels, cmap=self.dict_dft["cmap_slice"], vmin=vmin, vmax=vmax, extend="both")
         if self.dict_dft["wireframe_slice"]: ax.triplot(x1_dat, x2_dat, color=self.dict_dft["wireframe_color"], linewidth=0.1)
-
+        ax.scatter(x1_dat[np.argmax(data)], x2_dat[np.argmax(data)], color="pink", marker="x")
         # colorbar 
         # create an axes on the right side of ax. The width of cax will be 5%
         # of ax and the padding between cax and ax will be fixed at 0.05 inch.
@@ -114,11 +114,14 @@ class TwoD:
         if self.dict_arg["plot_streamlines"]:
             slData         = sl.Streamlines(self.pathObject, self.index, self.dict_dft)
             data_dict_sl   = slData.retrieveStreamLines()
+            seeds          = slData.findSeeds(None, None, None)
             for j in range(len(data_dict_sl)):
                 x1_sl = data_dict_sl[j]["x"]
                 x2_sl = data_dict_sl[j]["y"]
-                ax.plot(x1_sl, x2_sl, linewidth=0.1, color="black")
 
+                linewidth = 0.1
+                if j >= 2*88-1: linewidth=1.0
+                ax.plot(x1_sl, x2_sl, linewidth=linewidth, color="black")
           
         if self.dict_arg["plot_vector"]: 
             X1, X2, V1, V2 = self.makeVectors(boundaries_vec)
@@ -139,3 +142,84 @@ class TwoD:
         if self.dict_arg["screenshot"] is None: plt.show()
         plt.close()
 
+    def makePlot_yt(self, image_dir): 
+        # Loading the data        
+        variable        = self.dict_arg["slice_scalar"]
+        unit_length     = float(self.dat.ds.length_unit)
+        x1_dat           = self.dat.full_ad["x"] / unit_length
+        x2_dat           = self.dat.full_ad["y"] / unit_length
+
+        boundaries_vec = self.dat.getBoundariesCuttedGrid()
+
+        # Figure Settings
+        fig = plt.figure(figsize=(8, 24))
+        grid = AxesGrid(
+            fig,
+            (0, 0, 1, 1),
+            nrows_ncols=(1, 1),
+            label_mode="L",
+            share_all=True,
+            cbar_location="right",
+            cbar_mode="each",
+            cbar_size="5%",
+            cbar_pad="5%",
+            aspect=False
+        )
+
+
+        # Streamlines
+        if self.dict_arg["plot_streamlines"]:
+            slData         = sl.Streamlines(self.pathObject, self.index, self.dict_dft)
+            data_dict_sl   = slData.retrieveStreamLines()
+            for j in range(len(data_dict_sl)):
+                x1_sl = data_dict_sl[j]["x"]
+                x2_sl = data_dict_sl[j]["y"]
+                grid[0].plot(x1_sl, x2_sl, linewidth=0.1, color="black")
+
+        
+        if self.dict_arg["plot_vector"]: 
+            X1, X2, V1, V2 = self.makeVectors(boundaries_vec)
+            grid[0].quiver(X1, X2, V1, V2, units="xy")
+
+
+        # Define yt slice parameters
+        xorigin = (boundaries_vec[0,1] + boundaries_vec[0,0]) / 2.0
+        yorigin = boundaries_vec[1,0]
+        width   = (boundaries_vec[0,1] - boundaries_vec[0,0])  
+        height  = (boundaries_vec[1,1] - boundaries_vec[1,0])  
+        slice = yt.SlicePlot(self.dat.ds, 'z', variable, width=(width, height), origin=(xorigin, yorigin, "domain"))
+        slice.set_log(variable, False)
+        label           = r"{0:s} [{1:s}]".format(variable, self.dat.getUnit(variable))
+        if self.dict_arg["log"]: 
+            label           = r"$\log \,$ {0:s} [{1:s}]".format(variable, self.dat.getUnit(variable))
+            slice.set_log(variable, True)
+        slice.set_colorbar_label(variable, label)
+        slice.set_cmap(variable, cmap=self.dict_dft["cmap_slice"])
+        slice.annotate_title("t = {0:6.0f} {1:s}".format(self.dat.getTime(), self.dat.getUnit("time")))
+        slice.set_xlabel("$x$ [Mm]")
+        slice.set_ylabel("$y$ [Mm]")
+
+        if (self.dict_arg["slclim"] is not None): 
+            vmin = self.dict_arg["slclim"][0]
+            vmax = self.dict_arg["slclim"][1]
+            slice.set_zlim(variable, vmin, vmax)
+
+        if self.dict_dft["wireframe_slice"]: slice.annotate_cell_edges(1.e-5)
+        
+        plot = slice.plots[variable]
+    
+        plot.figure = fig
+        plot.axes = grid[0].axes
+        plot.cax = grid.cbar_axes[0] 
+        slice.render()
+
+        variable_output_path = os.path.join(image_dir, variable)
+        if not os.path.isdir(variable_output_path): os.makedirs(variable_output_path)
+
+        grid[0].axes = plot.axes
+        fig.savefig(os.path.join(variable_output_path, "data{0:04d}".format(self.index)), bbox_inches="tight", dpi=400)
+        
+        plt.xlim(-10, 10)
+        if self.dict_arg["screenshot"] is None: plt.show()
+            
+        plt.close()

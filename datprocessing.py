@@ -182,47 +182,47 @@ class Dat:
                 units="auto"
                 )
 
-        if "H0" in self.getAllFields() and "H1" in self.getAllFields() and "Lambda" in self.getAllFields():
-            # Net heating
-            def _netheat(field, data):
-                return (
-                    np.array(data["amrvac", "H0"]) + np.array(data["amrvac", "H1"]) - np.array(data["amrvac", "Lambda"])
+            if "H0" in self.getAllFields() and "H1" in self.getAllFields() and "Lambda" in self.getAllFields():
+                # Net heating
+                def _netheat(field, data):
+                    return (
+                        np.array(data["amrvac", "H0"]) + np.array(data["amrvac", "H1"]) - np.array(data["amrvac", "Lambda"])
+                    )
+
+                self.ds.add_field(
+                    name=("gas", "netheat"),
+                    function=_netheat,
+                    sampling_type="local",
+                    units="auto"
                 )
 
-            self.ds.add_field(
-                name=("gas", "netheat"),
-                function=_netheat,
-                sampling_type="local",
-                units="auto"
-            )
+            elif "H0" in self.getAllFields() and "Lambda" in self.getAllFields():
+                # Net heating
+                def _netheat(field, data):
+                    return (
+                        np.array(data["amrvac", "H0"]) - np.array(data["amrvac", "Lambda"])
+                    )
 
-        elif "H0" in self.getAllFields() and "Lambda" in self.getAllFields():
-            # Net heating
-            def _netheat(field, data):
-                return (
-                    np.array(data["amrvac", "H0"]) - np.array(data["amrvac", "Lambda"])
+                self.ds.add_field(
+                    name=("gas", "netheat"),
+                    function=_netheat,
+                    sampling_type="local",
+                    units="auto"
                 )
 
-            self.ds.add_field(
-                name=("gas", "netheat"),
-                function=_netheat,
-                sampling_type="local",
-                units="auto"
-            )
+            elif "H" in self.getAllFields() and "Lambda" in self.getAllFields():
+                # Net heating
+                def _netheat(field, data):
+                    return (
+                        np.array(data["amrvac", "H"]) - np.array(data["amrvac", "Lambda"])
+                    )
 
-        elif "H" in self.getAllFields() and "Lambda" in self.getAllFields():
-            # Net heating
-            def _netheat(field, data):
-                return (
-                    np.array(data["amrvac", "H"]) - np.array(data["amrvac", "Lambda"])
+                self.ds.add_field(
+                    name=("gas", "netheat"),
+                    function=_netheat,
+                    sampling_type="local",
+                    units="auto"
                 )
-
-            self.ds.add_field(
-                name=("gas", "netheat"),
-                function=_netheat,
-                sampling_type="local",
-                units="auto"
-            )
 
         # Velocity magnitude
         def _v(field,data):
@@ -360,6 +360,38 @@ class Dat:
                     sampling_type="local",
                     units="auto"
                 )
+
+        # Magnetic tension
+        if "mtsn1" in self.getAllFields() and "mtsn2" in self.getAllFields() and "mtsn3" in self.getAllFields():
+            def _mtsn(field, data):
+                return np.sqrt(np.array(data["amrvac", "mtsn1"])**2 
+                             + np.array(data["amrvac", "mtsn2"])**2 
+                             + np.array(data["amrvac", "mtsn3"])**2)
+
+            self.ds.add_field(
+                name=("gas", "mtsn"),
+                function=_mtsn,
+                sampling_type="local",
+                units="auto"
+            )
+
+            def _mtsnj(field, data):
+                mtsn = _mtsn(field, data)
+                j    = _j(field, data)
+                x   = np.array(data["amrvac", "x"]) 
+                dx  = 60.0 / 144.0 * 2**-3
+                expn  = np.exp( -(x / dx)**2)
+
+                val       = j / mtsn
+                return np.array(val)
+
+            self.ds.add_field(
+                name=("gas", "mtsnj"),
+                function=_mtsnj,
+                sampling_type="local",
+                units="auto"
+            )
+
 
     # Initialise class variables
     def initialiseVariables(self):

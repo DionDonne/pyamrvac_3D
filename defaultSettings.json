@@ -7,8 +7,8 @@
     "x2min": "min",
     "x2max": "max",
 
-    "x3min": -10,
-    "x3max":  10,
+    "x3min": "min",
+    "x3max": "max",
 
 
     "2.#################################": "visualisation 2D",
@@ -56,7 +56,7 @@
 
     "show_grid": "False",
     "wireframe_vl": "False",
-    "wireframe_slice": "True",
+    "wireframe_slice": "False",
     "wireframe_color": "black",
 
     "colorbar_slice" : "True",
@@ -76,8 +76,8 @@
     "colorbar_label_font_size": 50,
     "colorbar_vertical": "False",
     "colorbar_outline": "False",
-    "colorbar_slice_label_format": "%.2e",
-    "colorbar_volume_label_format": "%.2e",
+    "colorbar_slice_label_format": "%.1f",
+    "colorbar_volume_label_format": "%.2f",
     "colorbar_streamlines_label_format": "%.2f",
     "colorbar_font": "times",
     "colorbar_width": 0.25,

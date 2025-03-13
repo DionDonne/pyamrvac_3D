@@ -6,9 +6,15 @@ import matplotlib.pyplot as plt
 
 class Streamlines:
     def __init__(self, pathObject, index, dict_dft):
-        self.pathObject = pathObject
-        self.index      = index
-        self.dict_dft   = dict_dft
+        self.pathObject     = pathObject
+        self.index          = index
+        self.dict_dft       = dict_dft
+
+        self.data           = None
+        self.summary        = None
+        self.data_header    = None
+
+        self.loadStreamlineData()
 
     def loadStreamlineData(self):
         files    = self.pathObject.getFileFromIndex(self.index)
@@ -24,7 +30,10 @@ class Streamlines:
             data_header = np.array(data_header.split())
 
         f.close()
-        return [streamlines_file, summary_file, data_header]
+
+        self.data           = streamlines_file
+        self.summary        = summary_file
+        self.data_header    = data_header
 
     
     # Streamlines inserted into a functional and intelligible dictionary
@@ -62,6 +71,17 @@ class Streamlines:
                 
                 line_data_dict["s"] = s 
                 data_lines.append(line_data_dict)
+
+            elif n_points == 1:
+                line_data_dict = {}
+                for variable in variables:
+                    line_data_dict[variable]   = data_sl[variable][index_line: index_next_line]
+    
+                for k, coordinate in enumerate(["x", "y", "z"]):
+                    line_data_dict[coordinate] = vertices[index_line: index_next_line, k]
+                
+                line_data_dict["s"] = 0.0
+                data_lines.append(line_data_dict)
         
         return data_lines
 
@@ -75,13 +95,12 @@ class Streamlines:
     # ---- tuple[1]: lines (array): array that connects the necessary points
     # ---- tuple[2]: data_dct (dict): dictionary that contains the data along the lines
     def streamlineToPolyData(self):
-        data, summary, data_header = self.loadStreamlineData() 
         x_range = self.dict_dft["x_range_seeds"]
         y_range = self.dict_dft["y_range_seeds"]
         z_range = self.dict_dft["z_range_seeds"]
 
         # Summary indices is used to define the pointer_data variable
-        n_points_array, summary_indices  = self.findSeeds(data, summary, x_range, y_range, z_range)
+        n_points_array, summary_indices  = self.findSeeds(x_range, y_range, z_range)
         n_all_points                     = int(np.sum(n_points_array))
         # One line is one forward and one backward tracing
 
@@ -90,7 +109,7 @@ class Streamlines:
         
         # Initialise dictionary
         data_dict       = {}
-        variables       = data_header[5:]
+        variables       = self.data_header[5:]
         for variable in variables:
             data_dict[variable]   = []
 
@@ -100,17 +119,17 @@ class Streamlines:
             n_points        = n_points_array[i]
             summary_index   = summary_indices[i]
 
-            pointer_data = int(np.sum(summary[0:summary_index, 1]))
+            pointer_data = int(np.sum(self.summary[0:summary_index, 1]))
 
 
-            vertices[pointer_vertices : pointer_vertices + n_points, :] = data[pointer_data : pointer_data + n_points, 2:5]
+            vertices[pointer_vertices : pointer_vertices + n_points, :] = self.data[pointer_data : pointer_data + n_points, 2:5]
 
             line    = np.arange(pointer_vertices - 1, pointer_vertices + n_points, dtype=int)
             line[0] = n_points
             lines += list(line)
 
             for l, variable in enumerate(variables):
-                data_dict[variable] += list(data[pointer_data : pointer_data + n_points, 5 + l])
+                data_dict[variable] += list(self.data[pointer_data : pointer_data + n_points, 5 + l])
 
             pointer_vertices += n_points
         
@@ -122,9 +141,9 @@ class Streamlines:
 
     # Find seeds of each streamline based on whether their coordinates lie within a user-defined range. Streamlines with seedpoints
     # outside these ranges or if these lines contain zero points, remove their reference.
-    def findSeeds(self, data, summary, x_range, y_range, z_range):
+    def findSeeds(self, x_range, y_range, z_range):
         # Gives the indices of all seeds in the 'data'-array
-        all_seeds               = [np.sum(summary[0:i, 1]) for i in range(len(summary))]
+        all_seeds               = [np.sum(self.summary[0:i, 1]) for i in range(len(self.summary))]
         all_seeds               = np.array(all_seeds, dtype=int)
         n_points_list           = []
         seeds_summary_indices   = []
@@ -145,10 +164,10 @@ class Streamlines:
             streamline_index = all_seeds[j]
 
             # If the last line has zero points, the streamline_index-variable will result in an out-of-bounds error in "data"
-            if streamline_index < len(data):
-                x_seed      = data[streamline_index, 2]
-                y_seed      = data[streamline_index, 3]
-                z_seed      = data[streamline_index, 4]
+            if streamline_index < len(self.data):
+                x_seed      = self.data[streamline_index, 2]
+                y_seed      = self.data[streamline_index, 3]
+                z_seed      = self.data[streamline_index, 4]
 
                 if x_range is not None:
                     if (x_seed <= x_min) or (x_max <= x_seed): continue 
@@ -159,7 +178,7 @@ class Streamlines:
                 if z_range is not None:
                     if (z_seed <= z_min) or (z_max <= z_seed): continue
 
-                n_points_list.append(summary[j, 1])
+                n_points_list.append(self.summary[j, 1])
                 seeds_summary_indices.append(j)
 
         return [np.array(n_points_list, dtype=int), np.array(seeds_summary_indices, dtype=int)]
@@ -170,15 +189,14 @@ class Streamlines:
         x_range = self.dict_dft["x_range_seeds"]
         y_range = self.dict_dft["y_range_seeds"]
         z_range = self.dict_dft["z_range_seeds"]
-        streamlines_file, summary_file, data_header = self.loadStreamlineData()
-        n_points_array, seeds_summary_indices       = self.findSeeds(streamlines_file, summary_file, x_range, y_range, z_range)
+        n_points_array, seeds_summary_indices       = self.findSeeds(x_range, y_range, z_range)
 
         n_lines                                     = len(seeds_summary_indices)
         data_seeds_indices                          = []
         for i in range(n_lines):
             summary_index                           = seeds_summary_indices[i]
 
-            pointer_data                            = int(np.sum(summary_file[0:summary_index, 1]))
+            pointer_data                            = int(np.sum(self.summary[0:summary_index, 1]))
             data_seeds_indices.append(pointer_data)
 
         return np.array(data_seeds_indices, dtype=int)
@@ -255,13 +273,9 @@ class Streamlines:
                 print()
 
             # Constraints
-            constraint1         = True#filter_topology(vertices, data_index, n_points, "helical")
-            constraint2         = True#filter_twist(vertices, data_index, n_points)
-            constraint3         = filter_location(vertices, data_index, n_points)
+            constraint1         = filter_location(vertices, data_index, n_points)
 
-            
-
-            if constraint1 and constraint2 and constraint3:
+            if constraint1:
                 line_array      = np.arange(pointer_data - 1, pointer_data + n_points, dtype=int)
                 line_array[0]   = n_points
                 lines_filtered += list(line_array)
@@ -279,55 +293,13 @@ class Streamlines:
 
         return [vertices_filtered, lines_filtered, data_dict_sl_filtered]
 
-def filter_condensation(data_dict_sl, data_index, n_points):
-    return np.min(data_dict_sl["Te"][data_index: data_index + n_points]) <= 0.1   
-
-def filter_topology(vertices, data_index, n_points, topology):
-    # Additional variables
-    ds      = 200.0 / 300.0 * 2**(-4)
-    y       = vertices[data_index: data_index + n_points, 1]
-
-    index_loc_min = None 
-    if n_points > 1:
-        y_grad          = np.gradient(y)
-        index_loc_min   = np.logical_and(y_grad <= 0.0, np.roll(y_grad, -1) >= 0.0)
-        index_loc_min = index_loc_min[1:-1]
-        
-        if topology == "helical": return any(index_loc_min)
-        else: return not any(index_loc_min)
-
-    else:
-        return False
-
-def filter_twist(vertices, data_index, n_points):
-    x, y, z = vertices[data_index, :]
-
-    
-    x0      = 10
-    z0      = 30
-    R       = np.sqrt(10.0)
-    a       = 10#R / np.sqrt(8)
-    b       = 10#R
-
-    circle1 = np.sqrt((x - x0)**2 / a**2 + (z - z0)**2 / b**2)
-    circle2 = np.sqrt((x + x0)**2 / a**2 + (z + z0)**2 / b**2)
-
-    return (circle1 <= R) #or (circle2 <= R)
-
-def filter_b3(data_dict_sl, data_index, n_points):
-    b3min = -3.3
-    
-    return np.min(data_dict_sl["b3"][data_index: data_index + n_points]) <= b3min
-
 def filter_location(vertices, data_index, n_points):
     x       = vertices[data_index: data_index + n_points, 0]
     z       = vertices[data_index: data_index + n_points, 2]
 
     correct_fieldline = False
 
-    if n_points > 1:
-        if   (-np.abs(z[0]) < 0 and -np.abs(z[0]) > 10) \
-         and (-np.abs(x[0]) < 0 and -np.abs(x[0]) > 15): correct_fieldline = True
+    if (np.abs(x[0]) < 5): correct_fieldline = True
 
     return correct_fieldline
 

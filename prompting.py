@@ -66,9 +66,9 @@ class Order:
             plot_streamlines    = True
             vsc                 = "Te"
             ssc                 ="Te"
-            path                = r"/Users/diond/numerical/amrvac/tests/cme_2.5D/data/run1/stochastic/lvl1"
+            path                = r"/volume2/scratch/diond/amrvac/tests/cme_2.5D/data/run7"
             #path                = r"~/Downloads/"
-            index               = "0"
+            index               = "261"
             slclim               = "0:0.08"
             vlim                = "0.:2.0"
             vclim               = "0.:1.8"
@@ -87,7 +87,7 @@ class Order:
             re  = "[1., 1., 2.]"
             wm  = 'a'
 
-            argv = ["python ", "-p", path, '--index', index, "-q", "-d", dimension, "--calcsl"]
+            argv = ["python ", "-p", path, '--index', index, "-v", "-d", dimension, "--slice_scalar", slice_scalar, "--sl"]
             print(argv)
             self.readCommand(argv[1:])
 
