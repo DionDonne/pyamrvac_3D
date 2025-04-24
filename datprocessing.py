@@ -362,36 +362,49 @@ class Dat:
                 )
 
         # Magnetic tension
-        if "mtsn1" in self.getAllFields() and "mtsn2" in self.getAllFields() and "mtsn3" in self.getAllFields():
-            def _mtsn(field, data):
-                return np.sqrt(np.array(data["amrvac", "mtsn1"])**2 
-                             + np.array(data["amrvac", "mtsn2"])**2 
-                             + np.array(data["amrvac", "mtsn3"])**2)
+        if "curv1" in self.getAllFields() and "curv2" in self.getAllFields() and "curv3" in self.getAllFields():
+            def _curv(field, data):
+                return np.sqrt(np.array(data["amrvac", "curv1"])**2 
+                             + np.array(data["amrvac", "curv2"])**2 
+                             + np.array(data["amrvac", "curv3"])**2)
 
             self.ds.add_field(
-                name=("gas", "mtsn"),
-                function=_mtsn,
+                name=("gas", "curv"),
+                function=_curv,
                 sampling_type="local",
                 units="auto"
             )
 
-            def _mtsnj(field, data):
-                mtsn = _mtsn(field, data)
-                j    = _j(field, data)
-                x   = np.array(data["amrvac", "x"]) 
-                dx  = 60.0 / 144.0 * 2**-3
-                expn  = np.exp( -(x / dx)**2)
+            def _frmask(field, data):
+                curv         = _curv(field, data)
+                normalDivB   = np.array(data["amrvac", "normalDivB"]) 
 
-                val       = j / mtsn
+                val       = normalDivB * curv
                 return np.array(val)
 
             self.ds.add_field(
-                name=("gas", "mtsnj"),
-                function=_mtsnj,
+                name=("gas", "frmask"),
+                function=_frmask,
                 sampling_type="local",
                 units="auto"
             )
-
+ 
+        if "gradVmag" in self.getAllFields() and "gradBmag" in self.getAllFields():
+            def _rcmask(field, data):
+                gradBmag   = np.array(data["amrvac", "gradBmag"])
+                gradVmag   = np.array(data["amrvac", "gradVmag"])
+  
+  
+                val       = gradVmag / gradBmag
+                #val       = -j
+                return np.array(val)
+            
+            self.ds.add_field(
+                name=("gas", "rcmask"),
+                function=_rcmask,
+                sampling_type="local",
+                units="auto"
+            )
 
     # Initialise class variables
     def initialiseVariables(self):

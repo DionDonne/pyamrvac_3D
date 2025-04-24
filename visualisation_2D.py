@@ -70,15 +70,15 @@ class TwoD:
         # Loading the data        
         variable        = self.dict_arg["slice_scalar"]
         unit_length     = float(self.dat.ds.length_unit)
-        x1_dat           = self.dat.full_ad["x"] / unit_length
-        x2_dat           = self.dat.full_ad["y"] / unit_length
+        x1_dat           = np.array(self.dat.full_ad["x"] / unit_length)
+        x2_dat           = np.array(self.dat.full_ad["y"] / unit_length)
 
         boundaries     = self.dat.getBoundariesCuttedGrid()
         boundaries_vec = self.dat.getBoundariesCuttedGrid()
         boundaries_vec[:, 0] += self.dat.calcSmallestDifferential() / 2. 
         boundaries_vec[:, 1] -= self.dat.calcSmallestDifferential() / 2.
 
-        data            = self.dat.full_ad[variable]
+        data            = np.array(self.dat.full_ad[variable])
         label           = r"{0:s} [{1:s}]".format(variable, self.dat.getUnit(variable))
         if self.dict_arg["log"]: 
             data  = np.log10(data)
@@ -100,9 +100,10 @@ class TwoD:
             vmax = vmin + 1.e-5
 
         levels = np.linspace(vmin, vmax, 1024)
-        c = ax.tricontourf(x1_dat, x2_dat, data, levels=levels, cmap=self.dict_dft["cmap_slice"], vmin=vmin, vmax=vmax, extend="both")
+
+        c = ax.tripcolor(x1_dat, x2_dat, data, vmin=vmin, vmax=vmax, cmap=self.dict_dft["cmap_slice"])#, levels=levels, cmap=self.dict_dft["cmap_slice"], vmin=vmin, vmax=vmax, extend="both")
         if self.dict_dft["wireframe_slice"]: ax.triplot(x1_dat, x2_dat, color=self.dict_dft["wireframe_color"], linewidth=0.1)
-        ax.scatter(x1_dat[np.argmax(data)], x2_dat[np.argmax(data)], color="pink", marker="x")
+       
         # colorbar 
         # create an axes on the right side of ax. The width of cax will be 5%
         # of ax and the padding between cax and ax will be fixed at 0.05 inch.
@@ -114,13 +115,15 @@ class TwoD:
         if self.dict_arg["plot_streamlines"]:
             slData         = sl.Streamlines(self.pathObject, self.index, self.dict_dft)
             data_dict_sl   = slData.retrieveStreamLines()
-            seeds          = slData.findSeeds(None, None, None)
             for j in range(len(data_dict_sl)):
                 x1_sl = data_dict_sl[j]["x"]
                 x2_sl = data_dict_sl[j]["y"]
 
                 linewidth = 0.1
-                if j >= 2*88-1: linewidth=1.0
+                if j >= 2*88-1: 
+                    linewidth = 1.0
+                    ax.scatter(x1_sl[0], x2_sl[0], s=10, color="C1")
+
                 ax.plot(x1_sl, x2_sl, linewidth=linewidth, color="black")
           
         if self.dict_arg["plot_vector"]: 
@@ -184,10 +187,10 @@ class TwoD:
 
         # Define yt slice parameters
         xorigin = (boundaries_vec[0,1] + boundaries_vec[0,0]) / 2.0
-        yorigin = boundaries_vec[1,0]
+        yorigin = (boundaries_vec[1,0] + boundaries_vec[1,1]) / 2.0
         width   = (boundaries_vec[0,1] - boundaries_vec[0,0])  
         height  = (boundaries_vec[1,1] - boundaries_vec[1,0])  
-        slice = yt.SlicePlot(self.dat.ds, 'z', variable, width=(width, height), origin=(xorigin, yorigin, "domain"))
+        slice = yt.SlicePlot(self.dat.ds, 'z', variable)
         slice.set_log(variable, False)
         label           = r"{0:s} [{1:s}]".format(variable, self.dat.getUnit(variable))
         if self.dict_arg["log"]: 
@@ -217,9 +220,9 @@ class TwoD:
         if not os.path.isdir(variable_output_path): os.makedirs(variable_output_path)
 
         grid[0].axes = plot.axes
+
         fig.savefig(os.path.join(variable_output_path, "data{0:04d}".format(self.index)), bbox_inches="tight", dpi=400)
         
-        plt.xlim(-10, 10)
         if self.dict_arg["screenshot"] is None: plt.show()
             
         plt.close()

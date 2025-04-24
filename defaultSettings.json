@@ -5,7 +5,7 @@
     "x1max": "max",
 
     "x2min": "min",
-    "x2max": "max",
+    "x2max": 200.0,
 
     "x3min": "min",
     "x3max": "max",
@@ -54,7 +54,7 @@
     "factor_vector_length":0.1,
     "color_vector": "white",
 
-    "show_grid": "False",
+    "show_grid": "True",
     "wireframe_vl": "False",
     "wireframe_slice": "False",
     "wireframe_color": "black",

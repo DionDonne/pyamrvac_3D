@@ -11,10 +11,10 @@ import streamlines as sl
 import os
 import json
 import subprocess
-import multiprocessing, functools
 import numpy as np
-import time
+import time, sys
 import matplotlib as mpl
+from mpi4py import MPI
 
 default_settings_path   = "defaultSettings.json"
 default_settings        = jp.JSON(default_settings_path).json_dict
@@ -58,6 +58,11 @@ dimension               = arguments_dictionary["dimension"]
 image_dir               = os.path.join(path_data, "png/{0:.1f}D".format(dimension))
 
 
+# Initialise MPI 
+comm = MPI.COMM_WORLD
+size = comm.Get_size()
+rank = comm.Get_rank() 
+
 # Delete existing data files that will be processed
 if arguments_dictionary["quantify"]: 
     quant_none              = qs.Quant(None, pathObject, None, None, None, None)
@@ -94,38 +99,102 @@ def main():
             index_min = index1
             index_max = index2
 
-        for index in range(index_min, index_max + 1):
+
+        numProcessesPerRank      = 0
+        numProcessesPerRank_rmdr = 0
+        scattered_timestamps     = None
+        N_full                   = index_max - index_min + 1
+
+        datfiles_modulo = None
+        datfiles_rmdr   = None
+        if rank == 0:
+            datfiles                 = np.arange(index_min, index_max + 1, 1)
+
+            numProcessesPerRank      = N_full // size 
+            numProcessesPerRank_rmdr = N_full % size
+
+            # Treating MPI depending on whether we have non-zero remainder
+            if numProcessesPerRank > 0:
+                 # Later files are heavier, so spread equally distant timestamps rather than first N-files to process 1, second-N files to process 2, etc.
+                indexing        = np.arange(0, N_full - numProcessesPerRank_rmdr, 1,dtype=int)
+                indexing        = indexing % size
+                reindexing      = np.argsort(indexing)
+
+                datfiles_modulo = datfiles[0 :  N_full - numProcessesPerRank_rmdr][reindexing]
+
+            if numProcessesPerRank_rmdr > 0:
+                datfiles_rmdr   = datfiles[N_full - numProcessesPerRank_rmdr : N_full]
+
+        # Broadcast number of processes
+        numProcessesPerRank         = comm.bcast(numProcessesPerRank, root=0)
+        numProcessesPerRank_rmdr    = comm.bcast(numProcessesPerRank_rmdr, root=0)
+
+        # Additional process is kept for any remainder, which is located at the last index 
+        numProcessesPerRank += 1
+
+        # Define buffer array
+        scattered_timestamps = np.zeros(numProcessesPerRank, dtype=int) - 1
+
+        # Scatter the timestamps across ranks
+        if numProcessesPerRank > 1:
+            comm.Scatter(datfiles_modulo, scattered_timestamps[ :-1], root=0)
+            scattered_timestamps[ :-1] = np.sort(scattered_timestamps[ :-1])
+
+        if numProcessesPerRank_rmdr > 0:
+            
+            if rank == 0:
+                for index_rmdr in range(numProcessesPerRank_rmdr): 
+                    send_rank = index_rmdr + 1
+                    index_dat_rmrdr = datfiles_rmdr[index_rmdr]
+                    comm.Send(index_dat_rmrdr, dest=send_rank)
+                    
+
+            else:
+                if rank < numProcessesPerRank_rmdr + 1: 
+                    received_val = np.array([-1])
+                    comm.Recv(received_val, source=0)
+                    scattered_timestamps[-1] = received_val[0]
+
+        # Processing the data
+        comm.Barrier()
+        for index in scattered_timestamps:
+            if index == -1: continue      
             processData(index, index_min=index_min, index_max=index_max)
 
-        
+    
         t2 = time.time()
         if arguments_dictionary['visualise'] and default_settings["animate"]:
-            print("-"*100)  
-            print("Merging images to produce an animation.")
-            animate(start_number=0)
+            comm.Barrier()
+            if rank == 0:
+                print("-"*100)  
+                print("Merging images to produce an animation.")
+                animate(start_number=0)
 
 
     else:
-        processData(index1)
-        t2 = time.time()
+        if rank == 0:
+            processData(index1)
+            t2 = time.time()
 
-    print("All files are processed.")
-    
-    elapsed_time          = t2 - t1
-    days,    remainder1   = divmod(elapsed_time, 3600*24)
-    hours,   remainder2   = divmod(remainder1, 3600)
-    minutes,    seconds   = divmod(remainder2, 60)
+    if rank == 0:
+        print("All files are processed.")
+        
+        elapsed_time          = t2 - t1
+        days,    remainder1   = divmod(elapsed_time, 3600*24)
+        hours,   remainder2   = divmod(remainder1, 3600)
+        minutes,    seconds   = divmod(remainder2, 60)
 
-    print("\n--------------------------------------")
-    print("Time to process all files:  {0:02d}d{1:02d}h{2:02d}m{3:02d}s".format(int(days), int(hours), int(minutes), int(seconds)))
-    print("--------------------------------------")
+        print("\n--------------------------------------")
+        print("Time to process all files:  {0:02d}d{1:02d}h{2:02d}m{3:02d}s".format(int(days), int(hours), int(minutes), int(seconds)))
+        print("--------------------------------------")
 
 def processData(index, index_min=-1, index_max=-1):
 
     if (index_min != -1) and (index_max != -1):
-        print()
-        print("-"*100)
-        print("Processing indices between {0:04d} and {1:04d}: Currently visualising index {2:04d}".format(index_min, index_max, index))
+        if rank == 0:
+            print()
+            print("-"*100)
+            print("Processing indices between {0:04d} and {1:04d}: Currently visualising index {2:04d}".format(index_min, index_max, index))
 
     if plot_streamlines and not pathObject.indexTxtExists(index):
                     eh.Error().noTxtFiles(index)
@@ -225,7 +294,7 @@ def loadTimesNewRoman():
         mpl.font_manager.fontManager.addfont(font_file)
 
 if __name__=="__main__":
-    if screenshots is not None:
+    if screenshots is not None and rank == 0:
         print()
         print("Images will be saved in {0:s}".format(image_dir))
         print()

@@ -66,7 +66,7 @@ class Order:
             plot_streamlines    = True
             vsc                 = "Te"
             ssc                 ="Te"
-            path                = r"/volume2/scratch/diond/amrvac/tests/cme_2.5D/data/run7"
+            path                = r"/volume2/scratch/diond/amrvac/tests/cme_2.5D/data/run1/stochastic/lvl3"
             #path                = r"~/Downloads/"
             index               = "261"
             slclim               = "0:0.08"
