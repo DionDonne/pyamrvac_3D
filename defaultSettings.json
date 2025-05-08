@@ -15,6 +15,7 @@
     "Nx1vec": 10,
     "Nx2vec": 10,
     "uniform_length_vectors": "True",
+    "color_streamlines": "blue",
 
     "3.#################################": "visualisation 3D",
 

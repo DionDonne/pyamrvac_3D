@@ -67,9 +67,13 @@ class TwoD:
         V2   = V2 / norm
         return np.array([X1, X2, V1, V2])
 
-    def makePlot(self, image_dir):
+    def makePlot(self, variable_index, image_dir):
         # Loading the data        
-        variable        = self.dict_arg["slice_scalar"]
+        variable        = self.dict_arg["slice_scalar"][variable_index]
+        variable_slclim = None
+        
+        if self.dict_arg["slclim"] is not None: variable_slclim = self.dict_arg["slclim"][variable_index]
+
         unit_length     = float(self.dat.ds.length_unit)
         x1_dat           = np.array(self.dat.full_ad["x"] / unit_length)
         x2_dat           = np.array(self.dat.full_ad["y"] / unit_length)
@@ -92,9 +96,9 @@ class TwoD:
 
         vmin = np.round(float(np.min(data)), 5)
         vmax = np.round(float(np.max(data)), 5)
-        if (self.dict_arg["slclim"] is not None): 
-            vmin = self.dict_arg["slclim"][0]
-            vmax = self.dict_arg["slclim"][1]
+        if (variable_slclim is not None): 
+            vmin = variable_slclim[0]
+            vmax = variable_slclim[1]
 
         if vmin == vmax: 
             vmin = vmin - 1.e-5
@@ -125,7 +129,7 @@ class TwoD:
                     linewidth = 1.0
                     ax.scatter(x1_sl[0], x2_sl[0], s=10, color="C1")
 
-                ax.plot(x1_sl, x2_sl, linewidth=linewidth, color="black")
+                ax.plot(x1_sl, x2_sl, linewidth=linewidth, color=self.dict_dft["color_streamlines"])
           
         if self.dict_arg["plot_vector"]: 
             X1, X2, V1, V2 = self.makeVectors(boundaries_vec)
@@ -159,10 +163,7 @@ class TwoD:
             ax.set_ylim(ymin_frc, ymax_frc)
             ax.set_yticks(np.arange(25 * np.ceil(ymin_frc / 25), ymax_frc + 1, 25, dtype=int), minor=False)
 
-
-        variable_output_path = os.path.join(image_dir, variable)
-        if not os.path.isdir(variable_output_path): os.makedirs(variable_output_path)
-        fig.savefig(os.path.join(variable_output_path, file_name), bbox_inches="tight")
+        fig.savefig(os.path.join(image_dir, file_name), bbox_inches="tight")
         
         if self.dict_arg["screenshot"] is None: plt.show()
         plt.close()

@@ -10,7 +10,7 @@ class Dat:
     # -- dict_dft (object):     dictionary with default settings 
     # -- enable_units (bool):   boolean to indicate whether units need to be enabled.
     # -- unit_list (list):      list with the correspondings units [length, temperature, number_density] 
-    def __init__(self, path, dict_arguments, default_settings, enable_units=False, unit_list=[]):
+    def __init__(self, path, dict_arguments, default_settings, enable_units=False, unit_list=[1.e8,1.e6,1.e9]):
         self.path           = path
         self.ds             = None
         self.full_ad        = None
@@ -111,301 +111,303 @@ class Dat:
         return [ds, ad]
 
     def addCustomFields(self):
-        variables = self.getAllFields()
+        variables = set()
+        if self.dict_arg["slice_scalar"] is not None: variables = variables.union(set(self.dict_arg["slice_scalar"]))
+        if self.dict_arg["volume_scalar"] is not None: variables = variables.union(set(self.dict_arg["volume_scalar"]))
+        if self.dict_arg["vector_scalar"] is not None: variables = variables.union(set(self.dict_arg["vector_scalar"]))
 
+        for variable in variables:
+            if variable == "j":
+                if "j1" in variables and "j2" in variables and "j3" in variables:
+                    # Current density magnitude
+                    def _j(field, data):
+                        return (
+                            np.sqrt(
+                                data["amrvac", "j1"]**2
+                            + data["amrvac", "j2"]**2
+                            + data["amrvac", "j3"]**2
+                            )
+                        )
 
-        if "j1" in variables and "j2" in variables and "j3" in variables:
-            # Current density magnitude
-            def _j(field, data):
-                return (
-                    np.sqrt(
-                        data["amrvac", "j1"]**2
-                    + data["amrvac", "j2"]**2
-                    + data["amrvac", "j3"]**2
+                    self.ds.add_field(
+                        name=("gas", "j"),
+                        function=_j,
+                        sampling_type="local",
+                        units="auto"
                     )
-                )
 
-            self.ds.add_field(
-                name=("gas", "j"),
-                function=_j,
-                sampling_type="local",
-                units="auto"
-            )
+                else:
+                    eh.Error().notImplemented()
+
+                # Magnetic field magnitude
+            elif variable == "FLor":
+                def _FLor(field, data):
+                    F1 = data["amrvac", "j2"] * data["amrvac", "b3"] - data["amrvac", "j3"] * data["amrvac", "b2"]
+                    F2 = data["amrvac", "j3"] * data["amrvac", "b1"] - data["amrvac", "j1"] * data["amrvac", "b3"]
+                    F3 = data["amrvac", "j1"] * data["amrvac", "b2"] - data["amrvac", "j2"] * data["amrvac", "b1"]
+                    
+                    return (
+                        np.sqrt(
+                        F1**2 + F2**2 + F3**2
+                        )
+                    )
+
+                self.ds.add_field(
+                    name=("gas", "FLor"),
+                    function=_FLor,
+                    sampling_type="local",
+                    units="auto"
+                )
 
             # Magnetic field magnitude
-            def _FLor(field, data):
-                F1 = data["amrvac", "j2"] * data["amrvac", "b3"] - data["amrvac", "j3"] * data["amrvac", "b2"]
-                F2 = data["amrvac", "j3"] * data["amrvac", "b1"] - data["amrvac", "j1"] * data["amrvac", "b3"]
-                F3 = data["amrvac", "j1"] * data["amrvac", "b2"] - data["amrvac", "j2"] * data["amrvac", "b1"]
+            elif variable == "b":
+                def _B(field, data):
+                    return (
+                        np.sqrt(
+                        data["amrvac", "b1"]**2
+                        + data["amrvac", "b2"]**2
+                        + data["amrvac", "b3"]**2
+                        )
+                    )
+
+                self.ds.add_field(
+                    name=("gas", "b"),
+                    function=_B,
+                    sampling_type="local",
+                    units="auto"
+                )
+
+            # Velocity magnitude
+            elif variable == "v":
+                def _v(field,data):
+                    rho = np.array(data["amrvac", "rho"])
+                    v1  = np.array(data["amrvac", "m1"])  / rho
+                    v2  = np.array(data["amrvac", "m2"])  / rho
+                    v3  = np.array(data["amrvac", "m3"])  / rho
+
+                    return np.sqrt(v1**2 + v2**2 + v3**2)
+
+                self.ds.add_field(
+                    name=("gas", "v"),
+                    function=_v,
+                    sampling_type="local",
+                    units="auto"
+                    )
+
+            # v1
+            elif variable == "v1":
+                def _v1(field,data):
+                    rho = np.array(data["amrvac", "rho"])
+                    v1  = np.array(data["amrvac", "m1"])  / rho
+
+                    return v1
+
+                self.ds.add_field(
+                    name=("gas", "v1"),
+                    function=_v1,
+                    sampling_type="local",
+                    units="auto"
+                    )
+
+            # v2
+            elif variable == "v2":
+                def _v2(field,data):
+                    rho = np.array(data["amrvac", "rho"])
+                    v2  = np.array(data["amrvac", "m2"])  / rho
+
+                    return v2
+
+                self.ds.add_field(
+                    name=("gas", "v2"),
+                    function=_v2,
+                    sampling_type="local",
+                    units="auto"
+                    )
+
+            # v3
+            elif variable == "v3":
+                def _v3(field, data):
+                    rho = np.array(data["amrvac", "rho"])
+                    v3  = np.array(data["amrvac", "m3"])  / rho
+
+                    return v3
+
+                self.ds.add_field(
+                    name=("gas", "v3"),
+                    function=_v3,
+                    sampling_type="local",
+                    units="auto"
+                )
+
+            # v3
+            elif variable == "v13":
+                def _v13(field, data):
+                    rho = np.array(data["amrvac", "rho"])
+                    v1  = np.array(data["amrvac", "m1"])  / rho
+                    v3  = np.array(data["amrvac", "m3"])  / rho
+
+                    return np.sqrt(v1**2 + v3**2)
+
+                self.ds.add_field(
+                    name=("gas", "v13"),
+                    function=_v13,
+                    sampling_type="local",
+                    units="auto"
+                )
+
+            # Magnetic field magnitude
+            elif variable == "btot" or variable == "S1" or variable == "S2" or variable == "S3":
+                if "b1tot" in self.getAllFields() and "b2tot" in self.getAllFields() and "b3tot" in self.getAllFields(): 
+                    def _Btot(field, data):
+                        return (
+                            np.sqrt(
+                            data["amrvac", "b1tot"]**2
+                            + data["amrvac", "b2tot"]**2
+                            + data["amrvac", "b3tot"]**2
+                            )
+                        )
+
+                    self.ds.add_field(
+                        name=("gas", "btot"),
+                        function=_Btot,
+                        sampling_type="local",
+                        units="auto"
+                    )
+
+                else:
+                    eh.Error().notImplemented()
+
+                if "E1" in self.getAllFields() and "E2" in self.getAllFields() and "E3" in self.getAllFields():
+                    def _S1(field, data):
+                        return (
+                            
+                            data["amrvac", "E2"] * data["amrvac", "b3tot"]**2
+                        -data["amrvac", "E3"] * data["amrvac", "b2tot"]**2
+                            
+                        )
+
+                    self.ds.add_field(
+                        name=("gas", "S1"),
+                        function=_S1,
+                        sampling_type="local",
+                        units="auto"
+                    )
+
+                    def _S2(field, data):
+                        return (
+                            
+                        -data["amrvac", "E1"] * data["amrvac", "b3tot"]**2
+                        +data["amrvac", "E3"] * data["amrvac", "b1tot"]**2
+                            
+                        )
+
+                    self.ds.add_field(
+                        name=("gas", "S2"),
+                        function=_S2,
+                        sampling_type="local",
+                        units="auto"
+                    )
+
+                    def _S3(field, data):
+                        return (
+                            
+                            data["amrvac", "E1"] * data["amrvac", "b2tot"]**2
+                        -data["amrvac", "E2"] * data["amrvac", "b1tot"]**2
+                            
+                        )
+
+                    self.ds.add_field(
+                        name=("gas", "S3"),
+                        function=_S3,
+                        sampling_type="local",
+                        units="auto"
+                    )
+
+                else:
+                    eh.Error().notImplemented()
+
+            # Magnetic tension
+            elif variable == "curv":
+                if "curv1" in self.getAllFields() and "curv2" in self.getAllFields() and "curv3" in self.getAllFields():
+                    def _curv(field, data):
+                        return np.sqrt(np.array(data["amrvac", "curv1"])**2 
+                                    + np.array(data["amrvac", "curv2"])**2 
+                                    + np.array(data["amrvac", "curv3"])**2)
+
+                    self.ds.add_field(
+                        name=("gas", "curv"),
+                        function=_curv,
+                        sampling_type="local",
+                        units="auto"
+                    )
+
+                else:
+                    eh.Error().notImplemented()
+
+            if self.get_mhd_energy(): 
                 
-                return (
-                    np.sqrt(
-                    F1**2 + F2**2 + F3**2
-                    )
-                )
+                # Pressure
+                if variable == "p":
+                    def _p(field,data):
+                        e   = np.array(data["amrvac", "e"])
+                        return e * (self.ds.parameters["gamma"] - 1.)
 
-            self.ds.add_field(
-                name=("gas", "FLor"),
-                function=_FLor,
-                sampling_type="local",
-                units="auto"
-            )
+                    self.ds.add_field(
+                        name=("gas", "p"),
+                        function=_p,
+                        sampling_type="local",
+                        units="auto"
+                        )
 
-        # Magnetic field magnitude
-        def _B(field, data):
-            return (
-                np.sqrt(
-                  data["amrvac", "b1"]**2
-                + data["amrvac", "b2"]**2
-                + data["amrvac", "b3"]**2
-                )
-            )
+                elif variable == "netheats":
+                    if "H0" in self.getAllFields() and "H1" in self.getAllFields() and "Lambda" in self.getAllFields():
+                        # Net heating
+                        def _netheats(field, data):
+                            return (
+                                np.array(data["amrvac", "H0"]) + np.array(data["amrvac", "H1"]) - np.array(data["amrvac", "Lambda"])
+                            )
 
-        self.ds.add_field(
-            name=("gas", "b"),
-            function=_B,
-            sampling_type="local",
-            units="auto"
-        )
+                        self.ds.add_field(
+                            name=("gas", "netheats"),
+                            function=_netheats,
+                            sampling_type="local",
+                            units="auto"
+                        )
 
-        if self.get_mhd_energy(): 
-            
-            # Pressure
-            def _p(field,data):
-                e   = np.array(data["amrvac", "e"])
-                return e * (self.ds.parameters["gamma"] - 1.)
+                    eh.Error().notImplemented()
 
-            self.ds.add_field(
-                name=("gas", "p"),
-                function=_p,
-                sampling_type="local",
-                units="auto"
-                )
+                elif variable == "netheat":
+                    if "H0" in self.getAllFields() and "Lambda" in self.getAllFields():
+                        # Net heating
+                        def _netheat(field, data):
+                            return (
+                                np.array(data["amrvac", "H0"]) - np.array(data["amrvac", "Lambda"])
+                            )
 
-            if "H0" in self.getAllFields() and "H1" in self.getAllFields() and "Lambda" in self.getAllFields():
-                # Net heating
-                def _netheats(field, data):
-                    return (
-                        np.array(data["amrvac", "H0"]) + np.array(data["amrvac", "H1"]) - np.array(data["amrvac", "Lambda"])
-                    )
+                        self.ds.add_field(
+                            name=("gas", "netheat"),
+                            function=_netheat,
+                            sampling_type="local",
+                            units="auto"
+                        )
 
-                self.ds.add_field(
-                    name=("gas", "netheats"),
-                    function=_netheats,
-                    sampling_type="local",
-                    units="auto"
-                )
+                    elif "H" in self.getAllFields() and "Lambda" in self.getAllFields():
+                        # Net heating
+                        def _netheat(field, data):
+                            return (
+                                np.array(data["amrvac", "H"]) - np.array(data["amrvac", "Lambda"])
+                            )
 
-            if "H0" in self.getAllFields() and "Lambda" in self.getAllFields():
-                # Net heating
-                def _netheat(field, data):
-                    return (
-                        np.array(data["amrvac", "H0"]) - np.array(data["amrvac", "Lambda"])
-                    )
+                        self.ds.add_field(
+                            name=("gas", "netheat"),
+                            function=_netheat,
+                            sampling_type="local",
+                            units="auto"
+                        )
 
-                self.ds.add_field(
-                    name=("gas", "netheat"),
-                    function=_netheat,
-                    sampling_type="local",
-                    units="auto"
-                )
-
-            elif "H" in self.getAllFields() and "Lambda" in self.getAllFields():
-                # Net heating
-                def _netheat(field, data):
-                    return (
-                        np.array(data["amrvac", "H"]) - np.array(data["amrvac", "Lambda"])
-                    )
-
-                self.ds.add_field(
-                    name=("gas", "netheat"),
-                    function=_netheat,
-                    sampling_type="local",
-                    units="auto"
-                )
-
-        # Velocity magnitude
-        def _v(field,data):
-            rho = np.array(data["amrvac", "rho"])
-            v1  = np.array(data["amrvac", "m1"])  / rho
-            v2  = np.array(data["amrvac", "m2"])  / rho
-            v3  = np.array(data["amrvac", "m3"])  / rho
-
-            return np.sqrt(v1**2 + v2**2 + v3**2)
-
-        self.ds.add_field(
-            name=("gas", "v"),
-            function=_v,
-            sampling_type="local",
-            units="auto"
-            )
-
-        # v1
-        def _v1(field,data):
-            rho = np.array(data["amrvac", "rho"])
-            v1  = np.array(data["amrvac", "m1"])  / rho
-
-            return v1
-
-        self.ds.add_field(
-            name=("gas", "v1"),
-            function=_v1,
-            sampling_type="local",
-            units="auto"
-            )
-
-        # v2
-        def _v2(field,data):
-            rho = np.array(data["amrvac", "rho"])
-            v2  = np.array(data["amrvac", "m2"])  / rho
-
-            return v2
-
-        self.ds.add_field(
-            name=("gas", "v2"),
-            function=_v2,
-            sampling_type="local",
-            units="auto"
-            )
-
-        # v3
-        def _v3(field, data):
-            rho = np.array(data["amrvac", "rho"])
-            v3  = np.array(data["amrvac", "m3"])  / rho
-
-            return v3
-
-        self.ds.add_field(
-            name=("gas", "v3"),
-            function=_v3,
-            sampling_type="local",
-            units="auto"
-        )
-
-        # v3
-        def _v13(field, data):
-            rho = np.array(data["amrvac", "rho"])
-            v1  = np.array(data["amrvac", "m1"])  / rho
-            v3  = np.array(data["amrvac", "m3"])  / rho
-
-            return np.sqrt(v1**2 + v3**2)
-
-        self.ds.add_field(
-            name=("gas", "v13"),
-            function=_v13,
-            sampling_type="local",
-            units="auto"
-        )
-
-        # Magnetic field magnitude
-        if "b1tot" in self.getAllFields() and "b2tot" in self.getAllFields() and "b3tot" in self.getAllFields(): 
-            def _Btot(field, data):
-                return (
-                    np.sqrt(
-                    data["amrvac", "b1tot"]**2
-                    + data["amrvac", "b2tot"]**2
-                    + data["amrvac", "b3tot"]**2
-                    )
-                )
-
-            self.ds.add_field(
-                name=("gas", "btot"),
-                function=_Btot,
-                sampling_type="local",
-                units="auto"
-            )
-
-            if "E1" in self.getAllFields() and "E2" in self.getAllFields() and "E3" in self.getAllFields():
-                def _S1(field, data):
-                    return (
-                        
-                        data["amrvac", "E2"] * data["amrvac", "b3tot"]**2
-                       -data["amrvac", "E3"] * data["amrvac", "b2tot"]**2
-                        
-                    )
-
-                self.ds.add_field(
-                    name=("gas", "S1"),
-                    function=_S1,
-                    sampling_type="local",
-                    units="auto"
-                )
-
-                def _S2(field, data):
-                    return (
-                        
-                       -data["amrvac", "E1"] * data["amrvac", "b3tot"]**2
-                       +data["amrvac", "E3"] * data["amrvac", "b1tot"]**2
-                        
-                    )
-
-                self.ds.add_field(
-                    name=("gas", "S2"),
-                    function=_S2,
-                    sampling_type="local",
-                    units="auto"
-                )
-
-                def _S3(field, data):
-                    return (
-                        
-                        data["amrvac", "E1"] * data["amrvac", "b2tot"]**2
-                       -data["amrvac", "E2"] * data["amrvac", "b1tot"]**2
-                        
-                    )
-
-                self.ds.add_field(
-                    name=("gas", "S3"),
-                    function=_S3,
-                    sampling_type="local",
-                    units="auto"
-                )
-
-        # Magnetic tension
-        if "curv1" in self.getAllFields() and "curv2" in self.getAllFields() and "curv3" in self.getAllFields():
-            def _curv(field, data):
-                return np.sqrt(np.array(data["amrvac", "curv1"])**2 
-                             + np.array(data["amrvac", "curv2"])**2 
-                             + np.array(data["amrvac", "curv3"])**2)
-
-            self.ds.add_field(
-                name=("gas", "curv"),
-                function=_curv,
-                sampling_type="local",
-                units="auto"
-            )
-
-            def _frmask(field, data):
-                curv         = _curv(field, data)
-                normalDivB   = np.array(data["amrvac", "normalDivB"]) 
-
-                val       = normalDivB * curv
-                return np.array(val)
-
-            self.ds.add_field(
-                name=("gas", "frmask"),
-                function=_frmask,
-                sampling_type="local",
-                units="auto"
-            )
- 
-        if "gradVmag" in self.getAllFields() and "gradBmag" in self.getAllFields():
-            def _rcmask(field, data):
-                gradBmag   = np.array(data["amrvac", "gradBmag"])
-                gradVmag   = np.array(data["amrvac", "gradVmag"])
-  
-  
-                val       = gradVmag / gradBmag
-                #val       = -j
-                return np.array(val)
-            
-            self.ds.add_field(
-                name=("gas", "rcmask"),
-                function=_rcmask,
-                sampling_type="local",
-                units="auto"
-            )
-
+                    else:
+                        eh.Error().notImplemented()
+    
     # Initialise class variables
     def initialiseVariables(self):
         # Check if user assigned the bounds of the system

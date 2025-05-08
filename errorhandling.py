@@ -10,8 +10,8 @@ class Error:
         th.Text("Error: supplied path must be a directory.")
         sys.exit()
 
-    def quantifyOrVisualise(self):
-        th.Text("Error: Not specified whether the data should be quantified (-q) or visualised (-v).")
+    def chooseMode(self):
+        th.Text("Error: Not specified whether the data should be quantified (-q), visualised (-v) or synthesised (-s).")
         sys.exit()
 
     def errorPathNotSupplied(self):
@@ -180,4 +180,8 @@ class Error:
 
     def incompatibleBounds(self):
         th.Text("Error: User lower bounds are set to higher values than the grid upper bounds or vice versa in the default settings.")
+        sys.exit()
+
+    def incorrectWavelength(self):
+        th.Text('Error: Incorrect wavelength. Choose one of the following: 94, 131, 171, 193, 211, 304, 335')
         sys.exit()

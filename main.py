@@ -1,13 +1,14 @@
-import prompting as pt
-import datprocessing as dp
-import filehandling as fh
-import visualisation_2D as vz2
-import visualisation_3D as vz3
-import errorhandling as eh
-import jsonprocessing as jp
-import quantitativestudy as qs
-import visualisation_1D as vs1
-import streamlines as sl
+import prompting            as pt
+import datprocessing        as dp
+import filehandling         as fh
+import errorhandling        as eh
+import jsonprocessing       as jp
+import quantitativestudy    as qs
+import visualisation_1D     as vs1
+import visualisation_2D     as vz2
+import visualisation_3D     as vz3
+import streamlines          as sl
+import synthesise           as syn
 import os
 import json
 import subprocess
@@ -54,9 +55,25 @@ framerate               = int(default_settings["framerate"])
 time_array_1D           = np.zeros(len(datList))
 variable_array_1D       = np.zeros(len(datList))
 
+# Making paths of standard data
 dimension               = arguments_dictionary["dimension"]
-image_dir               = os.path.join(path_data, "png/{0:.1f}D".format(dimension))
+image_dir_vis_fmt       = os.path.join(path_data, "png/{0:.1f}D/{1:s}")
+if arguments_dictionary["visualise"]:
+    if dimension < 3:
+        for variable in arguments_dictionary["slice_scalar"]:
+            variable_output_path = image_dir_vis_fmt.format(dimension, variable)
+            if not os.path.isdir(variable_output_path): os.makedirs(variable_output_path)
 
+# Making paths of synthetic data
+image_dir_syn_fmt       = os.path.join(path_data, "png/homemade_EUV/{0:s}/{1:d}")
+resolutions_syn         = None
+if arguments_dictionary["synthesise"]:
+    resolutions_syn = ["highres"]
+    if arguments_dictionary["ires"]: resolutions_syn.append("ires")
+    for resolution in resolutions_syn:
+            for wavelength in arguments_dictionary["wavelengths"]:
+                if not os.path.isdir(image_dir_syn_fmt.format(resolution, wavelength)): 
+                    os.makedirs(image_dir_syn_fmt.format(resolution, wavelength))
 
 # Initialise MPI 
 comm = MPI.COMM_WORLD
@@ -163,7 +180,7 @@ def main():
 
     
         t2 = time.time()
-        if arguments_dictionary['visualise'] and default_settings["animate"]:
+        if (arguments_dictionary['visualise'] or arguments_dictionary["synthesise"]) and default_settings["animate"]:
             comm.Barrier()
             if rank == 0:
                 print("-"*100)  
@@ -171,7 +188,20 @@ def main():
 
                 animate_start_number = 0
                 if arguments_dictionary["animate_start_number"]: animate_start_number = index_min
-                animate(start_number=animate_start_number)
+                
+                if arguments_dictionary['visualise']:
+                    variable_list = arguments_dictionary["slice_scalar"]
+                    if dimension == 3: variable_list = screenshots
+
+                    for variable in variable_list:
+                        image_dir_vis = image_dir_vis_fmt.format(dimension, variable)
+                        animate(image_dir_vis, start_number=animate_start_number)
+
+                if arguments_dictionary['synthesise']:
+                    for wavelength in arguments_dictionary["wavelengths"]:
+                        for resolution in resolutions_syn:
+                            image_dir_syn = image_dir_syn_fmt.format(resolution, wavelength)
+                            animate(image_dir_syn, start_number=animate_start_number) 
 
 
     else:
@@ -212,7 +242,10 @@ def processData(index, index_min=-1, index_max=-1):
     if arguments_dictionary["visualise"]:
         if arguments_dictionary["dimension"] in (2, 2.5):
             visualiseDat = vz2.TwoD(pathObject, datFile, arguments_dictionary, default_settings, index=index, quant=quant_object)
-            visualiseDat.makePlot(image_dir)
+
+            for variable_index in range(len(arguments_dictionary["slice_scalar"])):
+                image_dir_vis_variable = image_dir_vis_fmt.format(dimension, arguments_dictionary["slice_scalar"][variable_index])
+                visualiseDat.makePlot(variable_index, image_dir_vis_variable)
 
 
         elif arguments_dictionary["dimension"] == 3:
@@ -263,37 +296,35 @@ def processData(index, index_min=-1, index_max=-1):
 
         #if index == index_max: vs1.Plot1D(path_data, pathObject, time_array_1D, variable_array_1D, "prominence", default_settings)
 
+    if arguments_dictionary["synthesise"]:
+        synObj = syn.Synthetic(pathObject, datFile, arguments_dictionary, default_settings, index)
+        synObj.create(image_dir_syn_fmt)
     print("Processed index {0:04d}".format (index))
     
 
-def animate(start_number=0):
-    if screenshots is not None:
-        for screenshot in screenshots:
-            image_path              = os.path.join(image_dir, screenshot)
-            if dimension in (2, 2.5): image_path = os.path.join(image_dir, arguments_dictionary["slice_scalar"])
+def animate(path_images_dir, start_number=0):
+    animation_name          = "animation.mp4"
+    animation_path          = os.path.join(path_images_dir, animation_name)
+    images_path_format      = os.path.join(path_images_dir, "data%04d.png")
 
-            animation_name          = "animation.mp4"
-            animation_path          = os.path.join(image_path, animation_name)
-            images_path_format      = os.path.join(image_path, "data%04d.png")
+    if arguments_dictionary["frc_origin"]:
+        animation_name          = "animation_frc.mp4"
+        animation_path          = os.path.join(path_images_dir, animation_name)
+        images_path_format      = os.path.join(path_images_dir, "frc_data%04d.png")
 
-            if arguments_dictionary["frc_origin"]:
-                animation_name          = "animation_frc.mp4"
-                animation_path          = os.path.join(image_path, animation_name)
-                images_path_format      = os.path.join(image_path, "frc_data%04d.png")
-
-            if os.path.isfile(animation_path): os.remove(animation_path)
-            cmd_ffmpeg = subprocess.Popen(["ffmpeg", 
-                                            "-start_number", str(start_number),
-                                            "-framerate", "{0:d}".format(framerate), 
-                                            "-i", "{0:s}".format(images_path_format), 
-                                            "-filter_complex", "scale=2560:1600", 
-                                            "-c:v",  "libx265",  
-                                            "-b:v", "16000k", 
-                                            "-tag:v", "hvc1", 
-                                            "-pix_fmt", "p010le", 
-                                            "{0:s}".format(animation_path), 
-                                            ])
-            cmd_ffmpeg.wait()
+    if os.path.isfile(animation_path): os.remove(animation_path)
+    cmd_ffmpeg = subprocess.Popen(["ffmpeg", 
+                                    "-start_number", str(start_number),
+                                    "-framerate", "{0:d}".format(framerate), 
+                                    "-i", "{0:s}".format(images_path_format), 
+                                    "-filter_complex", "scale=2560:1600", 
+                                    "-c:v",  "libx265",  
+                                    "-b:v", "16000k", 
+                                    "-tag:v", "hvc1", 
+                                    "-pix_fmt", "p010le", 
+                                    "{0:s}".format(animation_path), 
+                                    ])
+    cmd_ffmpeg.wait()
     
 def loadTimesNewRoman():
     # Locations of system fonts to find Times New Roman again
@@ -305,6 +336,6 @@ def loadTimesNewRoman():
 if __name__=="__main__":
     if screenshots is not None and rank == 0:
         print()
-        print("Images will be saved in {0:s}".format(image_dir))
+        print("Images will be saved in {0:s}".format(os.path.join(path_data, "png")))
         print()
     main()

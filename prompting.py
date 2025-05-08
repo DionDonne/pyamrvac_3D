@@ -19,16 +19,16 @@ class Order:
         self.plot_slice                 = False
         self.plot_vector                = False
         self.screenshot                 = None
-        self.path                       = ""
-        self.volume_scalar              = "density"
-        self.streamlines_scalar          = ""
+        self.path                       = None
+        self.volume_scalar              = None
+        self.streamlines_scalar         = None
         self.terminal_execution         = False
         self.plot_streamlines_pyvista   = False
         self.index                      = -1
         self.amr_level                  = -1
         self.np                         = 1
         self.ruler                      = False
-        self.slice_scalar               = "density"
+        self.slice_scalar               = None
         self.dict_dft                   = dict_dft
         self.filter_streamlines         = False
         self.sclim                      = None          # streamline colour limits
@@ -38,7 +38,7 @@ class Order:
         # (see func dp.pointToCell()), give it a standard value.
         self.vlim                       = ["min", "max"]  
         self.visrays                    = None    
-        self.vector_scalar              = ""
+        self.vector_scalar              = None
         self.frc_origin                 = False
         
         # Quantification
@@ -50,6 +50,11 @@ class Order:
         self.ray_end                    = None
         self.write_mode                 = None
         self.calcsl                     = False
+
+        # Synthesise
+        self.synthesise                 = False
+        self.wavelengths                = None
+        self.ires                       = False
 
         # Animation
         self.animate_start_number       = False
@@ -69,15 +74,15 @@ class Order:
             plot_streamlines    = True
             vsc                 = "Te"
             ssc                 ="Te"
-            path                = r"/volume2/scratch/diond/amrvac/tests/cme_2.5D/data/run2/no_stochastic/lvl4/shear2/output"
+            path                = r"~/numerical/amrvac/tests/cme_2.5D/data/run2/no_stochastic/lvl4/shear2/output"
             #path                = r"~/Downloads/"
-            index               = "665"
-            slclim               = "0:0.08"
+            index               = "0"
+            slclim               = "0.5:1 0.5:1.5"
             vlim                = "0.:2.0"
             vclim               = "0.:1.8"
             np                  = 1
             ss                  = "ky_blob_2"
-            slice_scalar        = "rho"
+            slice_scalar        = "curv netheat"
             amr_level           = 1
             visrays             = "ycenter"
             vector_scalar       = "v"
@@ -90,7 +95,10 @@ class Order:
             re  = "[1., 1., 2.]"
             wm  = 'a'
 
-            argv = ["python ", "-p", path, '--index', index, "-v", "-d", dimension, "--slice_scalar", slice_scalar, "--sl"]
+            # Synthesise
+            wavelengths = "193"
+
+            argv = ["python ", "-p", path, "-s", "-d", dimension, "--wl", wavelengths, "--ss", ss, "--ires"]
             print(argv)
             self.readCommand(argv[1:])
 
@@ -110,9 +118,9 @@ class Order:
         # Basics
         if self.dimension not in [2, 2.5, 3]: eh.Error().dimensionNotProvided()
 
-        if (not self.quantify) and (not self.visualise): eh.Error().quantifyOrVisualise()
+        if (not self.quantify) and (not self.visualise) and (not self.synthesise): eh.Error().chooseMode()
 
-        if (not self.dat_loaded) and (self.quantify or self.visrays or self.plot_volume or self.plot_slice):
+        if (not self.dat_loaded) and (self.quantify or self.visrays or self.plot_volume or self.plot_slice or self.synthesise):
             eh.Error().datNotLoaded()
 
 
@@ -135,7 +143,8 @@ class Order:
 
             if (self.amr_level != -1) and (self.amr_level < 1): eh.Error().AMRLevelNotInt()
 
-            if (self.vector_scalar.lower() not in ["", "v", "b", "btot", "s"]): eh.Error().wrongVectorScalar()
+            if (self.vector_scalar is not None):
+                if (self.vector_scalar.lower() not in ["", "v", "b", "btot", "s"]): eh.Error().wrongVectorScalar()
 
         if self.quantify:
 
@@ -202,6 +211,10 @@ class Order:
                     if (len(self.ray_start) != n_unknown_rays) or (len(self.ray_end) != n_unknown_rays):
                         eh.Error().rayCoordinatesUnknown(n_unknown_rays, len(self.ray_start), len(self.ray_end))
 
+        if self.synthesise:
+            for wl in self.wavelengths:
+                    if wl not in (94, 131, 171, 193, 211, 304, 335): 
+                        eh.Error().incorrectWavelength()
 
         # Multiple file processing
         if all(self.index != -1):
@@ -225,12 +238,13 @@ class Order:
     # Reads the command line from the terminal
     def readCommand(self, argv):
         try:
-            opts, args = getopt.getopt(argv, "hp:l:qvd:", ["help", "path=", "d=", "amr_level=", "ss=", "sl", 
-                                                       "vl", "vsc=", "ssc=", "index=", "sclim=", "log",
-                                                       "vlim=", "vclim=", "slclim=", "np=", "slice","slice_scalar=",
-                                                        "dt=", "qsc=", "ray=", "rs=", "re=", "wm=", "ruler",
-                                                        "filter_streamlines", "visrays=", "no_dat", "vector_scalar=",
-                                                        "calcsl", "frc", "asn"])
+            opts, args = getopt.getopt(argv, "hp:l:qvsd:", 
+                                       ["help", "path=", "d=", "amr_level=", "ss=", "sl", 
+                                        "vl", "vsc=", "ssc=", "index=", "sclim=", "log",
+                                        "vlim=", "vclim=", "slclim=", "np=", "slice","slice_scalar=",
+                                        "dt=", "qsc=", "ray=", "rs=", "re=", "wm=", "ruler",
+                                        "filter_streamlines", "visrays=", "no_dat", "vector_scalar=",
+                                        "calcsl", "frc", "asn", "wl=", "ires"])
 
         except getopt.GetoptError as err:
             print()
@@ -292,7 +306,7 @@ class Order:
                 self.vclim                  = str(a)
 
             elif o == "--slclim":
-                self.slclim                 = str(a)
+                self.slclim                 = np.array(str(a).split(), dtype=str)
             
             elif o == "--vlim":
                 self.vlim                   = str(a)
@@ -311,7 +325,7 @@ class Order:
             
             elif o == "--slice_scalar":
                 self.plot_slice             = True
-                self.slice_scalar           = str(a)
+                self.slice_scalar           = np.array(a.split(), dtype=str)
 
             elif o == "--frc":
                 self.frc_origin             = True
@@ -353,6 +367,18 @@ class Order:
 
             elif o == "--calcsl":
                 self.calcsl                 = True
+
+
+            # Synthesise
+            elif o == "-s":
+                self.synthesise             = True
+
+            elif o == "--wl":
+                self.wavelengths = np.array(a.split(), dtype=int)
+
+            elif o == "--ires":
+                self.ires = True
+
 
             # Animation
             elif o == "--asn":
@@ -541,6 +567,11 @@ class Order:
         dictionary["write_mode"]                = self.write_mode
         dictionary["calcsl"]                    = self.calcsl
 
+        # Synthesise 
+        dictionary["synthesise"]                = self.synthesise
+        dictionary["wavelengths"]               = self.wavelengths
+        dictionary["ires"]                      = self.ires
+
         # Miscellaneous
         dictionary["dat_loaded"]                = self.dat_loaded
         return dictionary
@@ -598,27 +629,27 @@ class Order:
     # -- argument: the variable for which we reformat, e.g. sclim. Only used for providing an elaborate error.
     # Returns:
     # -- ranges (array): A 1x2 array with the user ranges
-    def reformatRanges(self, string, type, argument):
-        ranges = np.array([0., 0.], dtype=type)
-        try:
-            colonIndex  = string.find(":")
+    def reformatRanges(self, listRanges, type, argument):
+        ranges = np.zeros(shape=(len(listRanges), 2), dtype=type)
+        for index, rangeString in enumerate(listRanges):
+            try:
+                colonIndex  = rangeString.find(":")
 
-            if type == int:
-                ranges[0]   = int(string[0 : colonIndex])
-                ranges[1]   = int(string[colonIndex + 1:])
+                if type == int:
+                    ranges[index, 0]   = int(rangeString[0 : colonIndex])
+                    ranges[index, 1]   = int(rangeString[colonIndex + 1:])
 
-            elif type == float:
-                ranges[0]   = float(string[0 : colonIndex])
-                ranges[1]   = float(string[colonIndex + 1:])
-                
-            else:
-                eh.Error().typeNotKnown(type)
+                elif type == float:
+                    ranges[index, 0]   = float(rangeString[0 : colonIndex])
+                    ranges[index, 1]   = float(rangeString[colonIndex + 1:])
+                    
+                else:
+                    eh.Error().typeNotKnown(type)
+            
+            except:
+                eh.Error().floatRangesWrong(argument)
 
-            return ranges
-        
-        except:
-            eh.Error().floatRangesWrong(argument)
-
+        return ranges
 
     def checkString(self, option, string):
         prohibited_characters = "' '/\{},;:.%"
