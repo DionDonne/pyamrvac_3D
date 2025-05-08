@@ -39,6 +39,7 @@ class Order:
         self.vlim                       = ["min", "max"]  
         self.visrays                    = None    
         self.vector_scalar              = ""
+        self.frc_origin                 = False
         
         # Quantification
         self.quantify                   = False
@@ -50,6 +51,8 @@ class Order:
         self.write_mode                 = None
         self.calcsl                     = False
 
+        # Animation
+        self.animate_start_number       = False
         # Miscellaneous
         self.dat_loaded                 = True
 
@@ -66,9 +69,9 @@ class Order:
             plot_streamlines    = True
             vsc                 = "Te"
             ssc                 ="Te"
-            path                = r"/volume2/scratch/diond/amrvac/tests/cme_2.5D/data/run1/stochastic/lvl3"
+            path                = r"/volume2/scratch/diond/amrvac/tests/cme_2.5D/data/run2/no_stochastic/lvl4/shear2/output"
             #path                = r"~/Downloads/"
-            index               = "261"
+            index               = "665"
             slclim               = "0:0.08"
             vlim                = "0.:2.0"
             vclim               = "0.:1.8"
@@ -227,7 +230,7 @@ class Order:
                                                        "vlim=", "vclim=", "slclim=", "np=", "slice","slice_scalar=",
                                                         "dt=", "qsc=", "ray=", "rs=", "re=", "wm=", "ruler",
                                                         "filter_streamlines", "visrays=", "no_dat", "vector_scalar=",
-                                                        "calcsl"])
+                                                        "calcsl", "frc", "asn"])
 
         except getopt.GetoptError as err:
             print()
@@ -309,6 +312,9 @@ class Order:
             elif o == "--slice_scalar":
                 self.plot_slice             = True
                 self.slice_scalar           = str(a)
+
+            elif o == "--frc":
+                self.frc_origin             = True
             
             # Quantification
             elif o == '-q': 
@@ -347,6 +353,10 @@ class Order:
 
             elif o == "--calcsl":
                 self.calcsl                 = True
+
+            # Animation
+            elif o == "--asn":
+                self.animate_start_number  = True
 
             else:
                 assert False, "unhandled option"
@@ -518,6 +528,8 @@ class Order:
         dictionary["filter_streamlines"]        = self.filter_streamlines
         dictionary["visrays"]                   = self.visrays
         dictionary["vector_scalar"]             = self.vector_scalar
+        dictionary["frc_origin"]                = self.frc_origin
+        dictionary["animate_start_number"]      = self.animate_start_number
 
         # Quantification
         dictionary["quantify"]                  = self.quantify

@@ -168,7 +168,10 @@ def main():
             if rank == 0:
                 print("-"*100)  
                 print("Merging images to produce an animation.")
-                animate(start_number=0)
+
+                animate_start_number = 0
+                if arguments_dictionary["animate_start_number"]: animate_start_number = index_min
+                animate(start_number=animate_start_number)
 
 
     else:
@@ -269,8 +272,14 @@ def animate(start_number=0):
             image_path              = os.path.join(image_dir, screenshot)
             if dimension in (2, 2.5): image_path = os.path.join(image_dir, arguments_dictionary["slice_scalar"])
 
-            animation_path          = os.path.join(image_path, "animation.mp4")
+            animation_name          = "animation.mp4"
+            animation_path          = os.path.join(image_path, animation_name)
             images_path_format      = os.path.join(image_path, "data%04d.png")
+
+            if arguments_dictionary["frc_origin"]:
+                animation_name          = "animation_frc.mp4"
+                animation_path          = os.path.join(image_path, animation_name)
+                images_path_format      = os.path.join(image_path, "frc_data%04d.png")
 
             if os.path.isfile(animation_path): os.remove(animation_path)
             cmd_ffmpeg = subprocess.Popen(["ffmpeg", 

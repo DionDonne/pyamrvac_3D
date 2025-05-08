@@ -184,19 +184,19 @@ class Dat:
 
             if "H0" in self.getAllFields() and "H1" in self.getAllFields() and "Lambda" in self.getAllFields():
                 # Net heating
-                def _netheat(field, data):
+                def _netheats(field, data):
                     return (
                         np.array(data["amrvac", "H0"]) + np.array(data["amrvac", "H1"]) - np.array(data["amrvac", "Lambda"])
                     )
 
                 self.ds.add_field(
-                    name=("gas", "netheat"),
-                    function=_netheat,
+                    name=("gas", "netheats"),
+                    function=_netheats,
                     sampling_type="local",
                     units="auto"
                 )
 
-            elif "H0" in self.getAllFields() and "Lambda" in self.getAllFields():
+            if "H0" in self.getAllFields() and "Lambda" in self.getAllFields():
                 # Net heating
                 def _netheat(field, data):
                     return (
@@ -475,10 +475,11 @@ class Dat:
     def getUnitFactor(self, variable):
         factor = 1.e0
 
-        if variable == "rho": factor = float(self.full_ad.ds.density_unit)
-        elif variable in ("b1", "b2", "b3"): factor = float(self.full_ad.ds.magnetic_unit)
-        elif variable in ("m1", "m2", "m3"): factor = float(self.full_ad.ds.velocity_unit) * float(self.full_ad.ds.density_unit)
-        elif variable == "e": factor = float(self.full_ad.ds.pressure_unit)
+        if self.enable_units:
+            if variable == "rho": factor = float(self.full_ad.ds.density_unit)
+            elif variable in ("b1", "b2", "b3"): factor = float(self.full_ad.ds.magnetic_unit)
+            elif variable in ("m1", "m2", "m3"): factor = float(self.full_ad.ds.velocity_unit) * float(self.full_ad.ds.density_unit)
+            elif variable == "e": factor = float(self.full_ad.ds.pressure_unit)
         
         return factor
 

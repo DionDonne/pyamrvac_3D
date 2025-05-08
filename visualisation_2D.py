@@ -9,6 +9,7 @@ import streamlines       as sl
 import errorhandling     as eh
 import matplotlib.pyplot as plt
 import matplotlib as mpl
+from matplotlib.ticker import MultipleLocator
 from mpl_toolkits.axes_grid1 import make_axes_locatable, AxesGrid
 import yt
 #%matplotlib widget
@@ -138,9 +139,30 @@ class TwoD:
         ax.set_xlim(*boundaries[0,:])
         ax.set_ylim(*boundaries[1,:])
 
+        file_name = "data{0:04d}.png".format(self.index)
+        if self.dict_arg["frc_origin"]:
+            file_name = "frc_data{0:04d}.png".format(self.index)
+            radius_window   = 50.0
+            coordinates_frc = self.getFRC()
+
+            ymin_frc = coordinates_frc[1] - radius_window
+            ymax_frc = coordinates_frc[1] + radius_window
+
+            if coordinates_frc[1] < radius_window:
+                ymin_frc = 0
+                ymax_frc = 2. * radius_window
+
+            elif coordinates_frc[1] + radius_window >= boundaries[1,1]:
+                ymin_frc = boundaries[1,1] - 2. * radius_window
+                ymax_frc = boundaries[1,1]
+        
+            ax.set_ylim(ymin_frc, ymax_frc)
+            ax.set_yticks(np.arange(25 * np.ceil(ymin_frc / 25), ymax_frc + 1, 25, dtype=int), minor=False)
+
+
         variable_output_path = os.path.join(image_dir, variable)
         if not os.path.isdir(variable_output_path): os.makedirs(variable_output_path)
-        fig.savefig(os.path.join(variable_output_path, "data{0:04d}".format(self.index)), bbox_inches="tight")
+        fig.savefig(os.path.join(variable_output_path, file_name), bbox_inches="tight")
         
         if self.dict_arg["screenshot"] is None: plt.show()
         plt.close()
@@ -226,3 +248,14 @@ class TwoD:
         if self.dict_arg["screenshot"] is None: plt.show()
             
         plt.close()
+
+    def getFRC(self):
+        parent_path = os.path.dirname(self.pathObject.path)
+        seedPoints_folder = os.path.join(parent_path, "seedPoints")
+        seedPoints_index  = os.path.join(seedPoints_folder, "seedPoints{0:04d}.txt".format(self.index))
+
+        data_seedPoints   = np.loadtxt(seedPoints_index, skiprows=1)
+
+        coordinates_frc   = data_seedPoints[-1]
+
+        return coordinates_frc
