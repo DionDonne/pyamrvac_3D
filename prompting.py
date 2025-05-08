@@ -76,7 +76,7 @@ class Order:
             ssc                 ="Te"
             path                = r"~/numerical/amrvac/tests/cme_2.5D/data/run2/no_stochastic/lvl4/shear2/output"
             #path                = r"~/Downloads/"
-            index               = "0"
+            index               = "0:1"
             slclim               = "0.5:1 0.5:1.5"
             vlim                = "0.:2.0"
             vclim               = "0.:1.8"
@@ -98,7 +98,7 @@ class Order:
             # Synthesise
             wavelengths = "193"
 
-            argv = ["python ", "-p", path, "-s", "-d", dimension, "--wl", wavelengths, "--ss", ss, "--ires"]
+            argv = ["python ", "-p", path, "-s", "-d", dimension, "--wl", wavelengths, "--ss", ss, "--ires", "--index", index]
             print(argv)
             self.readCommand(argv[1:])
 
@@ -629,25 +629,45 @@ class Order:
     # -- argument: the variable for which we reformat, e.g. sclim. Only used for providing an elaborate error.
     # Returns:
     # -- ranges (array): A 1x2 array with the user ranges
-    def reformatRanges(self, listRanges, type, argument):
-        ranges = np.zeros(shape=(len(listRanges), 2), dtype=type)
-        for index, rangeString in enumerate(listRanges):
+    def reformatRanges(self, ranges_input, type, argument):
+        ranges = np.zeros(2, dtype=type)
+        if argument == "index":
             try:
-                colonIndex  = rangeString.find(":")
+                colonIndex  = ranges_input.find(":")
 
                 if type == int:
-                    ranges[index, 0]   = int(rangeString[0 : colonIndex])
-                    ranges[index, 1]   = int(rangeString[colonIndex + 1:])
+                    ranges[0]   = int(ranges_input[0 : colonIndex])
+                    ranges[1]   = int(ranges_input[colonIndex + 1:])
 
                 elif type == float:
-                    ranges[index, 0]   = float(rangeString[0 : colonIndex])
-                    ranges[index, 1]   = float(rangeString[colonIndex + 1:])
+                    ranges[0]   = float(ranges_input[0 : colonIndex])
+                    ranges[1]   = float(ranges_input[colonIndex + 1:])
                     
                 else:
                     eh.Error().typeNotKnown(type)
             
             except:
                 eh.Error().floatRangesWrong(argument)
+
+        else:
+            ranges = np.zeros(shape=(len(ranges_input), 2), dtype=type)
+            for index, rangeString in enumerate(ranges_input):
+                try:
+                    colonIndex  = rangeString.find(":")
+
+                    if type == int:
+                        ranges[index, 0]   = int(rangeString[0 : colonIndex])
+                        ranges[index, 1]   = int(rangeString[colonIndex + 1:])
+
+                    elif type == float:
+                        ranges[index, 0]   = float(rangeString[0 : colonIndex])
+                        ranges[index, 1]   = float(rangeString[colonIndex + 1:])
+                        
+                    else:
+                        eh.Error().typeNotKnown(type)
+                
+                except:
+                    eh.Error().floatRangesWrong(argument)
 
         return ranges
 

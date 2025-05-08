@@ -155,7 +155,7 @@ class Synthetic:
 
         file_name = "data{0:04d}.png".format(self.index)
         if self.dict_arg["frc_origin"]:
-            vis2DObject     = vis2D(self.pathObject, self.dat, self.dict_arguments, self.default_settings, index=self.index, quant=None)
+            vis2DObject     = vis2D.TwoD(self.pathObject, self.dat, self.dict_arg, self.dict_dft, index=self.index, quant=None)
             file_name       = "frc_data{0:04d}.png".format(self.index)
             radius_window   = 50.0
             coordinates_frc = vis2DObject.getFRC()
