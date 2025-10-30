@@ -40,6 +40,7 @@ class Order:
         self.visrays                    = None    
         self.vector_scalar              = None
         self.frc_origin                 = False
+        self.alter_def_stgs             = False
         
         # Quantification
         self.quantify                   = False
@@ -69,27 +70,27 @@ class Order:
         # If ran from the IDE (for debugging)
         else: 
             # Debugging Visualisation
-            dimension           = 2.5
+            dimension           = 3
             plot_volume         = True
             plot_streamlines    = True
             vsc                 = "Te"
             ssc                 ="Te"
-            path                = r"~/numerical/amrvac/tests/cme_2.5D/data/run2/no_stochastic/lvl4/shear2/output"
+            path                = r"/run/media/diond/MyBook/amrvac/tests/levitation_condensation_3D/final_better_refinement/data/lvl5"
             #path                = r"~/Downloads/"
-            index               = "0:1"
+            index               = "0"
             slclim               = "0.5:1 0.5:1.5"
-            vlim                = "0.:2.0"
+            vlim                = "0.8:0.9"
             vclim               = "0.:1.8"
             np                  = 1
             ss                  = "ky_blob_2"
-            slice_scalar        = "curv netheat"
-            amr_level           = 1
+            slice_scalar        = "v"
+            amr_level           = 4
             visrays             = "ycenter"
             vector_scalar       = "v"
 
             # Debugging quantisation
             dt  = 'dt'
-            qsc = 'mass_rate'
+            qsc = 'energy'
             ray = "ycenter"
             rs  = "[1., 1., 1.]"
             re  = "[1., 1., 2.]"
@@ -98,7 +99,7 @@ class Order:
             # Synthesise
             wavelengths = "193"
 
-            argv = ["python ", "-p", path, "-s", "-d", dimension, "--wl", wavelengths, "--ss", ss, "--ires", "--index", index]
+            argv = ["python ", "-v", "-p", path, "-d", dimension, "--vsc", vsc, "--vlim", vlim, "--index", index]
             print(argv)
             self.readCommand(argv[1:])
 
@@ -244,7 +245,7 @@ class Order:
                                         "vlim=", "vclim=", "slclim=", "np=", "slice","slice_scalar=",
                                         "dt=", "qsc=", "ray=", "rs=", "re=", "wm=", "ruler",
                                         "filter_streamlines", "visrays=", "no_dat", "vector_scalar=",
-                                        "calcsl", "frc", "asn", "wl=", "ires"])
+                                        "calcsl", "frc", "asn", "wl=", "ires", "ads"])
 
         except getopt.GetoptError as err:
             print()
@@ -329,6 +330,9 @@ class Order:
 
             elif o == "--frc":
                 self.frc_origin             = True
+
+            elif o == "--ads":
+                self.alter_def_stgs         = True
             
             # Quantification
             elif o == '-q': 
@@ -378,6 +382,7 @@ class Order:
 
             elif o == "--ires":
                 self.ires = True
+
 
 
             # Animation
@@ -556,6 +561,7 @@ class Order:
         dictionary["vector_scalar"]             = self.vector_scalar
         dictionary["frc_origin"]                = self.frc_origin
         dictionary["animate_start_number"]      = self.animate_start_number
+        dictionary["alter_def_stgs"]            = self.alter_def_stgs
 
         # Quantification
         dictionary["quantify"]                  = self.quantify
@@ -631,7 +637,7 @@ class Order:
     # -- ranges (array): A 1x2 array with the user ranges
     def reformatRanges(self, ranges_input, type, argument):
         ranges = np.zeros(2, dtype=type)
-        if argument == "index":
+        if argument == "index" or argument == "vlim":
             try:
                 colonIndex  = ranges_input.find(":")
 

@@ -185,3 +185,7 @@ class Error:
     def incorrectWavelength(self):
         th.Text('Error: Incorrect wavelength. Choose one of the following: 94, 131, 171, 193, 211, 304, 335')
         sys.exit()
+
+    def customVariableOnlyInUniformGrid(self, variable):
+        th.Text('Error: The requested variable "{0:s}" can only be provided in a uniform grid. Provide --amr_level to activate uniform grid. See --help message'.format(variable))
+        sys.exit()

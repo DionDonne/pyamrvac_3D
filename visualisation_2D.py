@@ -8,6 +8,8 @@ import texthandling      as th
 import streamlines       as sl
 import errorhandling     as eh
 import matplotlib.pyplot as plt
+from scipy.interpolate import griddata
+import copy
 import matplotlib as mpl
 from matplotlib.ticker import MultipleLocator
 from mpl_toolkits.axes_grid1 import make_axes_locatable, AxesGrid
@@ -71,8 +73,10 @@ class TwoD:
         # Loading the data        
         variable        = self.dict_arg["slice_scalar"][variable_index]
         variable_slclim = None
-        
+        user_settings   = self.dict_dft
+
         if self.dict_arg["slclim"] is not None: variable_slclim = self.dict_arg["slclim"][variable_index]
+        if self.dict_arg["alter_def_stgs"]: user_settings = self.alter_default_settings(variable)
 
         unit_length     = float(self.dat.ds.length_unit)
         x1_dat           = np.array(self.dat.full_ad["x"] / unit_length)
@@ -90,7 +94,7 @@ class TwoD:
             label           = r"$\log \,$ {0:s} [{1:s}]".format(variable, self.dat.getUnit(variable))
 
         # Figure Settings
-        fig = plt.figure(figsize=(4,12))
+        fig = plt.figure(figsize=(8, 24))
         ax  = fig.add_subplot()
 
 
@@ -105,38 +109,38 @@ class TwoD:
             vmax = vmin + 1.e-5
 
         levels = np.linspace(vmin, vmax, 1024)
+        c = ax.tripcolor(x1_dat, x2_dat, data, vmin=vmin, vmax=vmax, cmap=user_settings["cmap_slice"])#, levels=levels, cmap=user_settings["cmap_slice"], vmin=vmin, vmax=vmax, extend="both")
 
-        c = ax.tripcolor(x1_dat, x2_dat, data, vmin=vmin, vmax=vmax, cmap=self.dict_dft["cmap_slice"])#, levels=levels, cmap=self.dict_dft["cmap_slice"], vmin=vmin, vmax=vmax, extend="both")
-        if self.dict_dft["wireframe_slice"]: ax.triplot(x1_dat, x2_dat, color=self.dict_dft["wireframe_color"], linewidth=0.1)
+        if user_settings["wireframe_slice"]: ax.triplot(x1_dat, x2_dat, color=user_settings["wireframe_color"], linewidth=0.1)
        
         # colorbar 
         # create an axes on the right side of ax. The width of cax will be 5%
         # of ax and the padding between cax and ax will be fixed at 0.05 inch.
         divider = make_axes_locatable(ax)
         cax = divider.append_axes("right", size="5%", pad=0.05)
-        fig.colorbar(c, ax=ax, cax=cax, label=label, ticks=np.linspace(vmin,vmax, 6), format=self.dict_dft["colorbar_slice_label_format"])
+        fig.colorbar(c, ax=ax, cax=cax, label=label, ticks=np.linspace(vmin,vmax, 6), format=user_settings["colorbar_slice_label_format"])
 
         # Streamlines
         if self.dict_arg["plot_streamlines"]:
-            slData         = sl.Streamlines(self.pathObject, self.index, self.dict_dft)
+            slData         = sl.Streamlines(self.pathObject, self.index, user_settings)
             data_dict_sl   = slData.retrieveStreamLines()
             for j in range(len(data_dict_sl)):
                 x1_sl = data_dict_sl[j]["x"]
                 x2_sl = data_dict_sl[j]["y"]
 
-                linewidth = 0.1
-                if j >= 2*88-1: 
-                    linewidth = 1.0
-                    ax.scatter(x1_sl[0], x2_sl[0], s=10, color="C1")
-
-                ax.plot(x1_sl, x2_sl, linewidth=linewidth, color=self.dict_dft["color_streamlines"])
-          
+#                linewidth = user_settings["streamlines_linewidth"]
+#                if j >= 2*88-1: 
+#                    linewidth = 4 * linewidth
+#                    ax.scatter(x1_sl[0], x2_sl[0], s=10, color="C1")
+#
+                ax.plot(x1_sl, x2_sl, linewidth=user_settings["streamlines_linewidth"], color=user_settings["color_streamlines"])
+    
         if self.dict_arg["plot_vector"]: 
             X1, X2, V1, V2 = self.makeVectors(boundaries_vec)
             ax.quiver(X1, X2, V1, V2, units="xy")
 
         # Save
-        ax.set_title("t = {0:6.0f} {1:s}".format(self.dat.getTime(), self.dat.getUnit("time")))
+        ax.set_title("t = {0:6.0f} {1:s}".format(self.dat.getTime(), self.dat.getUnit("time")), fontsize=user_settings["fontsize_title"])
         ax.set_xlabel("$x$ [Mm]")
         ax.set_ylabel("$y$ [Mm]")
         ax.set_aspect("equal")
@@ -168,88 +172,6 @@ class TwoD:
         if self.dict_arg["screenshot"] is None: plt.show()
         plt.close()
 
-    def makePlot_yt(self, image_dir): 
-        # Loading the data        
-        variable        = self.dict_arg["slice_scalar"]
-        unit_length     = float(self.dat.ds.length_unit)
-        x1_dat           = self.dat.full_ad["x"] / unit_length
-        x2_dat           = self.dat.full_ad["y"] / unit_length
-
-        boundaries_vec = self.dat.getBoundariesCuttedGrid()
-
-        # Figure Settings
-        fig = plt.figure(figsize=(8, 24))
-        grid = AxesGrid(
-            fig,
-            (0, 0, 1, 1),
-            nrows_ncols=(1, 1),
-            label_mode="L",
-            share_all=True,
-            cbar_location="right",
-            cbar_mode="each",
-            cbar_size="5%",
-            cbar_pad="5%",
-            aspect=False
-        )
-
-
-        # Streamlines
-        if self.dict_arg["plot_streamlines"]:
-            slData         = sl.Streamlines(self.pathObject, self.index, self.dict_dft)
-            data_dict_sl   = slData.retrieveStreamLines()
-            for j in range(len(data_dict_sl)):
-                x1_sl = data_dict_sl[j]["x"]
-                x2_sl = data_dict_sl[j]["y"]
-                grid[0].plot(x1_sl, x2_sl, linewidth=0.1, color="black")
-
-        
-        if self.dict_arg["plot_vector"]: 
-            X1, X2, V1, V2 = self.makeVectors(boundaries_vec)
-            grid[0].quiver(X1, X2, V1, V2, units="xy")
-
-
-        # Define yt slice parameters
-        xorigin = (boundaries_vec[0,1] + boundaries_vec[0,0]) / 2.0
-        yorigin = (boundaries_vec[1,0] + boundaries_vec[1,1]) / 2.0
-        width   = (boundaries_vec[0,1] - boundaries_vec[0,0])  
-        height  = (boundaries_vec[1,1] - boundaries_vec[1,0])  
-        slice = yt.SlicePlot(self.dat.ds, 'z', variable)
-        slice.set_log(variable, False)
-        label           = r"{0:s} [{1:s}]".format(variable, self.dat.getUnit(variable))
-        if self.dict_arg["log"]: 
-            label           = r"$\log \,$ {0:s} [{1:s}]".format(variable, self.dat.getUnit(variable))
-            slice.set_log(variable, True)
-        slice.set_colorbar_label(variable, label)
-        slice.set_cmap(variable, cmap=self.dict_dft["cmap_slice"])
-        slice.annotate_title("t = {0:6.0f} {1:s}".format(self.dat.getTime(), self.dat.getUnit("time")))
-        slice.set_xlabel("$x$ [Mm]")
-        slice.set_ylabel("$y$ [Mm]")
-
-        if (self.dict_arg["slclim"] is not None): 
-            vmin = self.dict_arg["slclim"][0]
-            vmax = self.dict_arg["slclim"][1]
-            slice.set_zlim(variable, vmin, vmax)
-
-        if self.dict_dft["wireframe_slice"]: slice.annotate_cell_edges(1.e-5)
-        
-        plot = slice.plots[variable]
-    
-        plot.figure = fig
-        plot.axes = grid[0].axes
-        plot.cax = grid.cbar_axes[0] 
-        slice.render()
-
-        variable_output_path = os.path.join(image_dir, variable)
-        if not os.path.isdir(variable_output_path): os.makedirs(variable_output_path)
-
-        grid[0].axes = plot.axes
-
-        fig.savefig(os.path.join(variable_output_path, "data{0:04d}".format(self.index)), bbox_inches="tight", dpi=400)
-        
-        if self.dict_arg["screenshot"] is None: plt.show()
-            
-        plt.close()
-
     def getFRC(self):
         parent_path = os.path.dirname(self.pathObject.path)
         seedPoints_folder = os.path.join(parent_path, "seedPoints")
@@ -260,3 +182,30 @@ class TwoD:
         coordinates_frc   = data_seedPoints[-1]
 
         return coordinates_frc
+    
+    def alter_default_settings(self, variable):
+        new_settings = copy.deepcopy(self.dict_dft)
+        if variable == "Te":
+            new_settings["cmap_slice"] = "Spectral_r"
+
+        elif variable == "rho":
+            new_settings["cmap_slice"] = "magma"
+            #new_settings["color_streamlines"] = "#38B400"
+
+        elif variable == "p":
+            new_settings["cmap_slice"] = "viridis"
+
+        elif variable == "btot":
+            new_settings["cmap_slice"] = "RdYlGn"
+
+        elif variable == "netheat":
+            new_settings["colorbar_slice_label_format"] = "%.0e"
+            new_settings["cmap_slice"] = "seismic"
+
+        elif variable == "schlieren":
+            new_settings["cmap_slice"] = "binary"
+
+        elif variable == "j":
+            new_settings["cmap_slice"] = "afmhot"
+
+        return new_settings

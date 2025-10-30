@@ -3,10 +3,15 @@ import jsonprocessing as jp
 import filehandling as hp
 import numpy as np
 import matplotlib.pyplot as plt
+import streamlines as sl
 import errorhandling as eh
+import synthesise as syn
 import json
 import yt
 import os
+import matplotlib as mpl
+from mpl_toolkits.axes_grid1 import make_axes_locatable, AxesGrid
+import sunpy
 
 data_folder_scalar      = "scalar"
 data_folder_ray         = "ray"
@@ -24,7 +29,7 @@ class Quant:
         self.index          = index
 
 
-    # Calculate the asked ray
+    # Calculate the asked ray or scalar
     def calculate(self, ray_name=None, ray_start=None, ray_end=None, scalar=None, data_type=None):
         data            = None
         file_name       = None
@@ -45,15 +50,15 @@ class Quant:
         # Additional scalars
         if scalar is not None:
             if data_type == 'dt':
-                if scalar == 'mass':
-                    data = self.calcMass()
-                    file_name, folder_name, header  = self.fileDetails(scalar=scalar, data_type=data_type)
-                    write_mode  = "a"
+                if scalar == 'mass':            data = self.calcMass()
+                elif scalar == 'mass_rate':     data = self.calcMassRates()
+                elif scalar == 'energy':        data = self.calcEnergies()
+                elif scalar == "evaporation":   data = self.calcEvaporation()
+                elif scalar == "frinterior":    data = self.calcAverageFluxRopeInterior()
+                elif scalar == "average_prom":  data = self.calcAverageProm()
 
-                elif scalar == 'mass_rate':
-                    data = self.calcMassRates()
-                    file_name , folder_name, header = self.fileDetails(scalar=scalar, data_type=data_type)
-                    write_mode = 'a'
+                file_name, folder_name, header = self.fileDetails(scalar=scalar, data_type=data_type)
+                write_mode = 'a'
 
                 if self.dict_arg["write_mode"] is not None: write_mode = self.dict_arg["write_mode"]
                 self.writeData(file_name, folder_name, data, dimension, header, write_mode)
@@ -63,7 +68,6 @@ class Quant:
 
             else:
                 eh.Error().notImplemented()
-
 
     # Function to store and retrieve file specifics of the data.
     # Arguments are 
@@ -91,25 +95,36 @@ class Quant:
                 header.append("{0:s} [{1:s}]".format(variable, unit))
 
         if scalar is not None:
+            folder_name         = data_folder_scalar
+            file_name           = file_name_format_scalar.format(data_type, scalar)
             if scalar == "mass":
-                header              = np.array(["time [s]", "prominence (0.1) [g]", "prominence (0.05) [g]", "prominence (0.025) [g]","simulation [g]", "flux rope (-3.3) [g]", "flux rope (-3.2) [g]"], dtype=str)
-                file_name           = file_name_format_scalar.format(data_type, scalar)
-                folder_name         = data_folder_scalar
+                header              = np.array(["time [code]", "prominence (0.1) [g]", "prominence (0.05) [g]", "prominence (0.025) [g]","simulation [g]", "flux rope (-3.3) [g]", "flux rope (-3.2) [g]"], dtype=str)
 
             elif scalar == 'mass_rate':
-                header              = np.array(["time [s]", "xmin_inflow [g/s]", "xmin_outflow [g/s]",
+                header              = np.array(["time [code]", "xmin_inflow [g/s]", "xmin_outflow [g/s]",
                                                             "xmax_inflow [g/s]", "xmax_outflow [g/s]",
                                                             "ymin_inflow [g/s]", "ymin_outflow [g/s]",
                                                             "ymax_inflow [g/s]", "ymax_outflow [g/s]",
                                                             "zmin_inflow [g/s]", "zmin_outflow [g/s]",
                                                             "zmax_inflow [g/s]", "zmax_outflow [g/s]"])
-                file_name           = file_name_format_scalar.format(data_type, scalar)
-                folder_name         = data_folder_scalar
+                
+            elif scalar == 'energy':
+                header              = np.array(["time [code]", "kinetic [code]", "potential [code]", "magnetic [code]", "div S [code]"])
 
+            elif scalar == "evaporation":
+                header              = np.array(["time [code]", "averaged_171 [DN/S]", "averaged_304 [DN/S]", "average_density [code]", "average_temperature [code]", "average_net_heat [code]", "average_j [code]"])
+
+            elif scalar == "frinterior":
+                header              = np.array(["time [code]", "masked_area [code]", "averaged_rho [code]", "averaged_p [code]", "averaged_Te [code]", "averaged_btot [code]", "averaged_v2 [code]", "averaged_netheat [code]", "averaged_FLor [code]", "averaged_j [code]"])
+                
+            elif scalar == "average_prom":
+                header              = np.array(["time [code]", "masked_area [code]", "averaged_rho [code]", "averaged_Te [code]", "prom_mass [code]"])
         return [file_name, folder_name, header]
 
-
     def calcMass(self):
+        data        = np.zeros(shape=(1, 7))
+        time    = self.dat.getTime()
+
         unit_volume             = float(self.dat.ds.length_unit)**3
 
         # Prominence mass
@@ -138,13 +153,9 @@ class Quant:
                 volume_fr           = cut_ad_fr["cell_volume"]
                 mass_fr[y]         = self.trapezoidal(volume_fr, rho_fr) * self.dat.getUnitFactor("rho") * unit_volume
                 
-        time    = self.dat.getTime()
-
-        data        = np.zeros(shape=(1, 7))
         data[0, :]  = np.array([time, *mass_prom, mass_sim, *mass_fr])
         
         return data
-
 
     def calcMassRates(self):
         data        = np.zeros(shape=(1,13))
@@ -209,7 +220,341 @@ class Quant:
                     data[0, (4*i) + 2*j + 1:(4*i) + 2*j + 3]  = np.array([mass_rate_replenish, mass_rate_drained])
             
         return data
-    
+
+    def calcEnergies(self):
+        data        = np.zeros(shape=(1, 5))
+        data[0, 0]  = self.dat.getTime() 
+        surface     = self.dat.full_ad["dx"]**2
+        delta_l     = 1.0
+        vol         = surface * delta_l  # 2.5D
+        mask        = np.logical_and(self.dat.full_ad["y"] < 200.0, np.abs(self.dat.full_ad["x"]) < 25.0)
+        #unit_energy = self.dat.full_ad.ds.pressure_unit * self.dat.full_ad.ds.length_unit**3
+
+        mag_energy = np.sum(vol[mask] * self.dat.full_ad["btot"][mask]**2 / 2.)
+        kin_energy = np.sum(vol[mask] * self.dat.full_ad["rho"][mask] * self.dat.full_ad["v"][mask]**2 / 2.)
+        pot_energy = np.sum(vol[mask] * self.dat.full_ad["e"][mask])
+        poynting   = 0.
+        if "divS" in self.dat.getAllFields(): poynting = np.sum(vol[mask] * self.dat.full_ad["divS"][mask])
+
+        data[0, 1:5] = np.array([kin_energy, pot_energy, mag_energy, poynting]) #* unit_energy
+
+        return data
+
+    def calcAverageFluxRopeInterior(self):
+        data              = np.zeros(shape=(1, 10))
+        time              = self.dat.getTime()
+
+        ad                = self.dat.full_ad
+        data_x            = np.array(ad["x"], dtype=float)
+        data_y            = np.array(ad["y"], dtype=float)
+        data_rho          = np.array(ad["rho"], dtype=float)
+        slData            = sl.Streamlines(self.path_object, self.index, self.dict_dft)
+        data_dict_sl      = slData.retrieveStreamLines()
+        index_separatrix  = 2*88 
+        if (len(data_dict_sl[index_separatrix + 1]["x"]) > len(data_dict_sl[index_separatrix]["x"])): index_separatrix += 1
+        x1_sep            = data_dict_sl[index_separatrix]["x"]
+        x2_sep            = data_dict_sl[index_separatrix]["y"]
+        index_frc         = 2*89
+        x1_frc            = float(data_dict_sl[index_frc]["x"][0])
+        x2_frc            = float(data_dict_sl[index_frc]["y"][0])
+
+        ellipse_a         = float( np.max(x1_sep) ) - x1_frc
+        ellipse_b         = float( np.max(x2_sep) ) - x2_frc
+
+
+        # Fine tuning
+        if "shear1" in self.path_object.path and self.index >= int(1570 / 2):
+            ellipse_a         = 8.771953533000001
+            ellipse_b         = 15.641599999999997
+
+        elif "shear1.25" in self.path_object.path and self.index >= int(1528 / 2):
+            ellipse_a         = 8.488673567
+            ellipse_b         = 15.268955999999996
+
+        elif "shear1.5" in self.path_object.path and self.index >= int(1372 / 2):
+            ellipse_a         = 10.436896333
+            ellipse_b         = 19.498762
+
+        elif "shear2" in self.path_object.path and self.index >= int(1364 / 2):
+            ellipse_a         = 10.958848667
+            ellipse_b         = 21.659618999999992
+        
+
+        mask_ellipse    = ( (data_x - x1_frc) / ellipse_a)**2 + ((data_y - x2_frc) / ellipse_b)**2 < 1
+        data_x_masked   = np.array(data_x[mask_ellipse])
+        data_y_masked   = np.array(data_y[mask_ellipse])
+        data_rho_masked = np.array(data_rho[mask_ellipse])
+
+        def draw():
+            fig = plt.figure(figsize = (8, 24))
+            ax  = fig.add_subplot()
+
+            vmin = 0
+            vmax = 2
+            colorlabel      = r"$n \ [10^9 \, \mathrm{cm}^{-3}]$" 
+            c = ax.tripcolor(data_x, data_y, data_rho, cmap="magma", vmin=vmin, vmax=vmax)
+            #c = ax.tripcolor(data_x_masked, data_y_masked, data_rho_masked, cmap="magma", vmin=vmin, vmax=vmax)
+
+            ellipse = mpl.patches.Ellipse( (x1_frc, x2_frc), 2*ellipse_a, 2*ellipse_b, edgecolor="white", linestyle="--", facecolor="none") 
+            ax.scatter(x1_frc, x2_frc, marker="x", color="white")
+            ax.add_patch(ellipse)
+
+            ax.set_xlim(-30, 30)
+            ax.set_ylim(0, 200)
+            #ax.set_ylim( x2_frc - 50, x2_frc + 50)
+            x_label            = r"$x \ [\mathrm{Mm}]$"
+            y_label            = r"$y \ [\mathrm{Mm}]$"
+            
+            ax.set_title("t = {0:6.0f} {1:s}".format(time, self.dat.getUnit("time")), fontsize=self.dict_dft["fontsize_title"])
+            ax.tick_params(axis="both")
+            ax.set_aspect('equal')
+            ax.set_xlabel(x_label)
+            ax.set_ylabel(y_label)
+
+            # colorbar 
+            # create an axes on the right side of ax. The width of cax will be 5%
+            # of ax and the padding between cax and ax will be fixed at 0.05 inch.
+            divider = make_axes_locatable(ax)
+            cax = divider.append_axes("right", size="5%", pad=0.1)
+            cbar = fig.colorbar(c, ax=ax, cax=cax, label=colorlabel, ticks=np.linspace(vmin, vmax, 6)) 
+
+            linewidth = 4. * self.dict_dft["streamlines_linewidth"]
+            #ax.plot(x1_sep, x2_sep, linewidth=linewidth, color="white")
+            output_file = os.path.join( self.path_object.path, "txt/1D/scalar/png/frint_{0:04d}".format(self.index))
+            fig.savefig( output_file, bbox_inches="tight", dpi=400)
+            plt.close()
+
+        draw()
+
+        # Averaging
+        data_area_masked    = np.array(ad["dx"][mask_ellipse])**2
+        data_p_masked       = np.array(ad["p"][mask_ellipse])
+        data_Te_masked      = np.array(ad["Te"][mask_ellipse])
+        data_btot_masked    = np.array(ad["btot"][mask_ellipse])
+        data_v2_masked      = np.array(ad["v2"][mask_ellipse])
+        data_netheat_masked = np.array(ad["netheat"][mask_ellipse])
+        data_FLor_masked    = np.array(ad["FLor"][mask_ellipse])
+        data_j_masked       = np.array(ad["j"][mask_ellipse])
+
+        print(len(data_netheat_masked[data_netheat_masked > 0]), len(data_netheat_masked[data_netheat_masked < 0]))
+
+        masked_area         = np.sum(data_area_masked)
+        average_rho         = np.sum(data_area_masked * data_rho_masked     ) / masked_area
+        average_p           = np.sum(data_area_masked * data_p_masked       ) / masked_area
+        average_Te          = np.sum(data_area_masked * data_Te_masked      ) / masked_area
+        average_btot        = np.sum(data_area_masked * data_btot_masked    ) / masked_area
+        average_v2          = np.sum(data_area_masked * data_v2_masked      ) / masked_area
+        average_netheat     = np.sum(data_area_masked * data_netheat_masked ) / masked_area
+        average_FLor        = np.sum(data_area_masked * data_FLor_masked    ) / masked_area
+        average_j           = np.sum(data_area_masked * data_j_masked       ) / masked_area
+
+        data[0, :]          = np.array([time, masked_area, average_rho, average_p, average_Te, average_btot, average_v2, average_netheat,average_FLor, average_j])
+
+        return data
+
+    def calcEvaporation(self):
+        data        = np.zeros(shape=(1, 7))
+        time        = self.dat.getTime()
+        boundaries_full         = self.dat.getBoundariesGrid()
+        xmin_full, xmax_full    = boundaries_full[0, :]
+        ymin_full, ymax_full    = boundaries_full[1, :]
+        
+
+        # Streamline data
+        slData            = sl.Streamlines(self.path_object, self.index, self.dict_dft)
+        data_dict_sl      = slData.retrieveStreamLines()
+        index_separatrix = 2*88 
+        if (len(data_dict_sl[index_separatrix + 1]["x"]) > len(data_dict_sl[index_separatrix]["x"])): index_separatrix += 1
+        x1_sep            = data_dict_sl[index_separatrix]["x"]
+        x2_sep            = data_dict_sl[index_separatrix]["y"]
+        index_frc         = 2*89
+        x1_frc            = float(data_dict_sl[index_frc]["x"][0])
+        x2_frc            = float(data_dict_sl[index_frc]["y"][0])
+
+        # Synthetic data
+        output_path       = os.path.join(r"~/Downloads")
+        synObj            = syn.Synthetic(self.path_object, self.dat, self.dict_arg, self.dict_dft, self.index)
+        synObj.create(output_path)
+
+        data_171          = synObj.image_ires[171]
+        data_304          = synObj.image_ires[304]
+        data_rho          = self.dat.full_ad["rho"]
+        data_netheat      = self.dat.full_ad["netheat"]
+        data_j            = self.dat.full_ad["j"]
+        data_Te           = self.dat.full_ad["Te"]
+        data_x            = self.dat.full_ad["x"]
+        data_y            = self.dat.full_ad["y"] 
+        data_dx           = self.dat.full_ad["dx"]
+        prom_mask         = data_Te < 0.1
+
+        y_prom_min        = 0.0
+        y_prom_max        = 0.0
+        y_prom_centre     = 0.0
+        if any(prom_mask):
+            y_prom_min        = float(np.min(data_y[prom_mask]))
+            y_prom_max        = float(np.max(data_y[prom_mask]))
+            y_prom_centre     = (y_prom_min + y_prom_max) / 2.
+
+        # Find dx 
+        resolution_ires   = np.flip(self.dat.ds.domain_dimensions[0:2])
+        dx_ires           = float((self.dat.ds.domain_right_edge[0] - self.dat.ds.domain_left_edge[0]) / resolution_ires[1])
+
+        # Dimensions of masked rectangle 
+        growth_factor     = (np.max(x2_sep) - np.min(x2_sep)) / (46.7 - 18.0)
+        index_onset_unreliable_separatrix = 764
+        xmin_def          = -2.5
+        xmax_def          = -xmin_def
+        if (self.index >= index_onset_unreliable_separatrix) or (not any(prom_mask)):
+            y_prom_centre     = 45.234375 + (x2_frc - 53.72396)
+            y_prom_min        = y_prom_centre
+            y_prom_max        = y_prom_centre
+            growth_factor     = 1.
+            xmin_def          = -4.5
+            xmax_def          =  4.5
+
+        x_ires_min        = xmin_def * growth_factor 
+        x_ires_max        = xmax_def * growth_factor
+        y_ires_min        = y_prom_centre - max(2.3, y_prom_centre - y_prom_min)
+        y_ires_max        = y_prom_centre + max(2.3, y_prom_max - y_prom_centre)
+
+        # Indexing of the masked rectangle
+        x_index_ires_min  = int( (x_ires_min - xmin_full) // dx_ires)
+        x_index_ires_max  = int( (x_ires_max - xmin_full) // dx_ires)
+        
+        # Image origin starts from the top left corner
+        y_index_ires_min  = int( (ymax_full - y_ires_max) // dx_ires)
+        y_index_ires_max  = int( (ymax_full - y_ires_min) // dx_ires)
+
+        def draw(wavelength):
+            ymax_full_index = ymax_full // dx_ires + 1
+            xmin_plot = x_index_ires_min * dx_ires + xmin_full
+            xmax_plot = x_index_ires_max * dx_ires + xmin_full
+            ymin_plot = (ymax_full_index - y_index_ires_max) * dx_ires
+            ymax_plot = (ymax_full_index - y_index_ires_min) * dx_ires
+
+            sdoaiacmap  = mpl.colormaps['sdoaia{0:d}'.format(wavelength)]
+
+            fig = plt.figure(figsize=(8, 24))
+            ax  = fig.add_subplot()
+
+            X, Y        = None, None
+            Z           = synObj.image_ires[wavelength]
+            colorlabel      = r"DN s$^{-1}$"
+            c           = None
+
+             # Color bar
+            vmin        = np.min(Z)
+            vmax        = np.max(Z)
+
+            if wavelength == 131:
+                vmin  = 5.0e-11
+                vmax  = 2.0e-8
+
+            elif wavelength == 171:
+                vmin = 8.e-10
+                vmax = 7.e-7
+
+            elif wavelength == 193:
+                vmin = 0.0e-8
+                vmax = 3.5e-7
+
+            elif wavelength == 304:
+                vmin = 1.0e-10
+                vmax = 5.0e-8
+
+            """
+            Z[Z < 1.e-99]   = 1.e-99
+            Z               = np.log10(Z)
+            vmin            = np.log10(vmin)
+            vmax            = np.log10(vmax)
+            colorlabel      = r"$\log \,$ DN s$^{-1}$"
+            """
+            
+            c = ax.imshow(Z, cmap=sdoaiacmap, vmin=vmin, vmax=vmax, extent=(xmin_full, xmax_full, ymin_full, ymax_full))
+            #ax.imshow(Z[y_index_ires_min:y_index_ires_max, x_index_ires_min:x_index_ires_max], cmap=sdoaiacmap, vmin=vmin, vmax=vmax, extent=(xmin_plot, xmax_plot, ymin_plot, ymax_plot), alpha=0.8, zorder=10)
+
+            x_rect, y_rect = np.array([xmin_plot, ymin_plot])
+            width_rect  = xmax_plot - xmin_plot
+            height_rect = ymax_plot - ymin_plot
+
+            rect = plt.Rectangle( (x_rect, y_rect), width_rect, height_rect, edgecolor="white", linestyle="--", facecolor="none") 
+            ax.scatter(x1_frc, x2_frc, marker="x", color="white")
+            ax.add_patch(rect)
+
+            ax.set_xlim(-15, 15)
+            ax.set_ylim( 0, 75)
+            x_label            = r"$x \ [\mathrm{Mm}]$"
+            y_label            = r"$y \ [\mathrm{Mm}]$"
+            
+            ax.set_title("t = {0:6.0f} {1:s}".format(time, self.dat.getUnit("time")), fontsize=self.dict_dft["fontsize_title"])
+            ax.tick_params(axis="both")
+            ax.set_aspect('equal')
+            ax.set_xlabel(x_label)
+            ax.set_ylabel(y_label)
+
+            # colorbar 
+            # create an axes on the right side of ax. The width of cax will be 5%
+            # of ax and the padding between cax and ax will be fixed at 0.05 inch.
+            divider = make_axes_locatable(ax)
+            cax = divider.append_axes("right", size="5%", pad=0.1)
+            cbar = fig.colorbar(c, ax=ax, cax=cax, label=colorlabel, ticks=np.linspace(vmin, vmax, 6)) 
+
+            linewidth = 4. * self.dict_dft["streamlines_linewidth"]
+            ax.plot(x1_sep, x2_sep, linewidth=linewidth, color="white")
+            output_file = os.path.join( self.path_object.path, "txt/1D/scalar/png/evap_{0:d}_{1:04d}".format(wavelength, self.index))
+            fig.savefig( output_file, bbox_inches="tight", dpi=400)
+            plt.close()
+        
+        draw(304)
+
+        data_171_masked = data_171[y_index_ires_min:y_index_ires_max, x_index_ires_min:x_index_ires_max]
+        data_304_masked = data_304[y_index_ires_min:y_index_ires_max, x_index_ires_min:x_index_ires_max]
+        averaged_171 = np.sum(data_171_masked) / np.size(data_171_masked)
+        averaged_304 = np.sum(data_304_masked) / np.size(data_304_masked)
+
+        data_mask           = (x_ires_min < data_x) & (data_x < x_ires_max) & (y_ires_min < data_y) & (data_y < y_ires_max)
+        data_rho_masked     = data_rho[data_mask]
+        data_Te_masked      = data_Te[data_mask]
+        data_netheat_masked = data_netheat[data_mask]
+        data_j_masked       = data_j[data_mask]
+        data_area_masked    = data_dx[data_mask]**2
+        average_density     = np.sum(data_rho_masked * data_area_masked)      / np.sum(data_area_masked)
+        average_temperature = np.sum(data_Te_masked * data_area_masked)       / np.sum(data_area_masked)
+        average_netheat     = np.sum(data_netheat_masked * data_area_masked ) / np.sum(data_area_masked)
+        average_j           = np.sum(data_j_masked * data_area_masked )       / np.sum(data_area_masked)
+        data[0, :] = np.array([time, averaged_171, averaged_304, average_density, average_temperature, average_netheat, average_j])
+
+        return data
+
+    def calcAverageProm(self):
+        data        = np.zeros(shape=(1, 5))
+        time        = self.dat.getTime()        
+
+        data_rho          = self.dat.full_ad["rho"]
+        data_Te           = self.dat.full_ad["Te"]
+        data_dx           = self.dat.full_ad["dx"]
+        prom_mask         = data_Te < 0.1
+
+
+        average_density     = 0.0
+        average_temperature = 0.0
+        area                = 0.0
+        total_prom_mass     = 0.0 
+        if any(prom_mask):
+            data_rho_masked     = data_rho[prom_mask]
+            data_Te_masked      = data_Te[prom_mask]
+            data_area_masked    = data_dx[prom_mask]**2
+            area                = np.sum(data_area_masked)
+            average_density     = np.sum(data_rho_masked * data_area_masked)  / area
+            average_temperature = np.sum(data_Te_masked * data_area_masked)   / area
+            total_prom_mass     = np.sum(data_rho_masked * data_area_masked)
+
+        data[0, :] = np.array([time, area, average_density, average_temperature, total_prom_mass])
+
+        return data
+
+
+
     def interpolate_slice(self, variable_name, coordinate_name, axis_int, axis_dx_name, bound, slice_data, mask=None, tolerance=0.001):
         data        = slice_data
         N           = len(data[variable_name][mask])
@@ -278,7 +623,6 @@ class Quant:
 
         return interpolated_data
 
-
     def interpolate(self, ray_data, axis_int, x_val):
         # Remember the parametrisation of a straight line: y = a * x + y0
         # with a = (y1 - y0) / (x1 - x0)
@@ -330,7 +674,7 @@ class Quant:
                 # Write header
                 line = ''
                 for title in header:
-                    line += title.rjust(25)
+                    line += title.rjust(35)
                 
                 line += "\n"
                 file.write(line)
@@ -339,7 +683,7 @@ class Quant:
             for row in data:
                 line = ""
                 for data_val in row:
-                    line += "{0:25.5e}".format(data_val)
+                    line += "{0:35.5e}".format(data_val)
 
                 line += "\n"
                 file.write(line)
@@ -355,7 +699,7 @@ class Quant:
             # Write header
             line = ''
             for title in header:
-                line += title.rjust(25)
+                line += title.rjust(35)
             
             line += "\n"
             file.write(line)
@@ -363,12 +707,20 @@ class Quant:
             for row in data:
                 line = ""
                 for data_val in row:
-                    line += "{0:25.5e}".format(data_val)
+                    line += "{0:35.5e}".format(data_val)
 
                 line += "\n"
                 file.write(line)
 
             file.close()
+
+    # Due to MPI, files are written randomly. So at the final index, sort the file according to time
+    def sortFile(self, file_name, folder_name, data_path, header):
+        unsorted_data = np.loadtxt(data_path, skiprows=1)
+        sorted_data   = unsorted_data[unsorted_data[:,0].argsort()]
+
+        self.writeData(file_name, folder_name, sorted_data, 1, header, "w")
+
 
     # Writes the start- and end coordinates of the new ray into a json file
     def writeRayJSON(self, ray_name, ray_start, ray_end):

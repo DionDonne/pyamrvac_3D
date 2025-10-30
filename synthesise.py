@@ -9,10 +9,12 @@ import matplotlib.pyplot as plt
 import matplotlib        as mpl
 import visualisation_2D  as vis2D
 import sunpy
+import copy
 import sunpy.visualization.colormaps as cm
 from matplotlib.ticker import MultipleLocator
 from mpl_toolkits.axes_grid1 import make_axes_locatable, AxesGrid
 import yt
+import sys
 
 
 class Synthetic:
@@ -23,26 +25,31 @@ class Synthetic:
         self.dict_dft       = default_settings
         self.index          = index
 
-        self.image_highres  = None
-        self.image_ires     = None
+        self.image_highres  = {}
+        self.image_ires     = {}
 
         self.make_TRF()
 
     def create(self, image_dir_syn_fmt):
         # image is stored in the root rank, others are None
         for wavelength in self.dict_arg["wavelengths"]:
-            self.process_highres_image(wavelength, image_dir_syn_fmt)
-            if self.dict_arg["ires"]: self.process_lowres_image(wavelength, image_dir_syn_fmt)
+            self.process_highres_image(wavelength)
+            if self.dict_arg["synthesise"]: self.visualiseSynthetic(wavelength, image_dir_syn_fmt, "highres")
 
 
-    def process_lowres_image(self, wavelength, image_dir_syn_fmt):
+            if self.dict_arg["ires"]: 
+                self.process_lowres_image(wavelength)
+                if self.dict_arg["synthesise"]: self.visualiseSynthetic(wavelength, image_dir_syn_fmt, "ires")
+
+
+    def process_lowres_image(self, wavelength):
         highres_pixelsize   = np.array(self.dat.full_ad["dx"], dtype="d")
         highres_x           = np.array(self.dat.full_ad["x"],  dtype="d")
         highres_y           = np.array(self.dat.full_ad["y"],  dtype="d")
 
         resolution_ires     = np.flip(self.dat.ds.domain_dimensions[0:2])
         image_ires          = np.zeros(shape=resolution_ires, dtype="d")
-        N_full              = len(self.image_highres)  
+        N_full              = len(self.image_highres[wavelength])  
         dx_ires             = float((self.dat.ds.domain_right_edge[0] - self.dat.ds.domain_left_edge[0]) / resolution_ires[1])
         boundaries          = self.dat.getBoundariesGrid()
         xmin                = boundaries[0, 0]
@@ -54,19 +61,17 @@ class Synthetic:
             index_iresx = int( (highres_x[index_highres] - xmin) // dx_ires )
             index_iresy = int( (ymax - highres_y[index_highres]) // dx_ires )
 
-            image_ires[index_iresy, index_iresx] += self.image_highres[index_highres] * highres_pixelsize[index_highres]**2
+            image_ires[index_iresy, index_iresx] += self.image_highres[wavelength][index_highres] * highres_pixelsize[index_highres]**2
 
 
-        self.image_ires = image_ires / dx_ires**2
-        self.visualiseSynthetic(wavelength, image_dir_syn_fmt, "ires")
+        self.image_ires[wavelength] = image_ires / dx_ires**2
 
 
-    def process_highres_image(self, wavelength,  image_dir_syn_fmt):
+    def process_highres_image(self, wavelength):
         Tarray              = np.array(self.dat.full_ad["Te"], dtype=float)
         rhoarray            = np.array(self.dat.full_ad["rho"], dtype=float)
 
-        self.image_highres = self.createSynthetic(Tarray, rhoarray, wavelength)
-        self.visualiseSynthetic(wavelength, image_dir_syn_fmt, "highres")
+        self.image_highres[wavelength] = self.createSynthetic(Tarray, rhoarray, wavelength)
 
     def visualiseSynthetic(self, wavelength, image_dir_syn_fmt, resolution):
         boundaries_full         = self.dat.getBoundariesGrid()
@@ -79,14 +84,17 @@ class Synthetic:
     
 
         sdoaiacmap  = mpl.colormaps['sdoaia{0:d}'.format(wavelength)]
+
+        user_settings = self.dict_dft
+        if self.dict_arg["alter_def_stgs"]: user_settings = self.alter_default_settings(wavelength)
         
         # Settings depending on LOS
-        fig         = plt.figure(figsize=(4, 12))
+        fig         = plt.figure(figsize=(8, 24))
         ax          = fig.add_subplot()
 
         X, Y        = None, None
-        Z           = self.image_highres
-        if resolution == "ires": Z = self.image_ires
+        Z           = self.image_highres[wavelength]
+        if resolution == "ires": Z = self.image_ires[wavelength]
 
         c           = None
         colorlabel  =  r"DN s$^{-1}$"
@@ -104,20 +112,21 @@ class Synthetic:
             vmax = 7.e-7
 
         elif wavelength == 193:
-            vmin = 0.0e-8
-            vmax = 3.5e-7
+            vmin = 0.05e-7
+            vmax = 1.3e-7
 
         elif wavelength == 304:
-            vmin = 1.0e-10
-            vmax = 5.0e-8
+            vmin = 0.0e-10
+            vmax = 2.0e-9
 
 
-        if self.dict_arg["log"]: 
-            Z[Z < 1.e-99]   = 1.e-99
-            Z               = np.log10(Z)
-            vmin            = np.log10(vmin)
-            vmax            = np.log10(vmax)
-            colorlabel      = r"$\log \,$ DN s$^{-1}$"
+        if self.dict_arg["log"] or self.dict_arg["alter_def_stgs"]: 
+            if self.dict_arg["log"] or user_settings["log"]:
+                Z[Z < 1.e-99]   = 1.e-99
+                Z               = np.log10(Z)
+                vmin            = np.log10(vmin)
+                vmax            = np.log10(vmax)
+                colorlabel      = r"$\log \,$ DN s$^{-1}$"
 
         # Data
         if resolution == "highres":
@@ -137,7 +146,9 @@ class Synthetic:
         ax.yaxis.set_minor_locator(MultipleLocator(5))
         ax.yaxis.set_major_locator(MultipleLocator(25))
 
-        ax.set_title("t = {0:6.0f} {1:s}".format(self.dat.getTime(), self.dat.getUnit("time")))
+        #ax.set_title("t = {0:6.0f} {1:s}".format(self.dat.getTime(), self.dat.getUnit("time")), fontsize=user_settings["fontsize_title"])+
+        ax.set_title("t = {0:6.1f} {1:s}".format(self.dat.getTime() * 8.58 / 60., "min"), fontsize=user_settings["fontsize_title"])
+
         ax.tick_params(axis="both")
         ax.set_aspect('equal')
         ax.set_xlabel(x_label)
@@ -155,7 +166,7 @@ class Synthetic:
 
         file_name = "data{0:04d}.png".format(self.index)
         if self.dict_arg["frc_origin"]:
-            vis2DObject     = vis2D.TwoD(self.pathObject, self.dat, self.dict_arg, self.dict_dft, index=self.index, quant=None)
+            vis2DObject     = vis2D.TwoD(self.pathObject, self.dat, self.dict_arg, user_settings, index=self.index, quant=None)
             file_name       = "frc_data{0:04d}.png".format(self.index)
             radius_window   = 50.0
             coordinates_frc = vis2DObject.getFRC()
@@ -163,7 +174,11 @@ class Synthetic:
             ymin_frc = coordinates_frc[1] - radius_window
             ymax_frc = coordinates_frc[1] + radius_window
 
-            if coordinates_frc[1] < radius_window:
+            if ymax_cut < 2 * radius_window:
+                ymin_frc = 0
+                ymax_frc = ymax_cut
+
+            elif coordinates_frc[1] < radius_window:
                 ymin_frc = 0
                 ymax_frc = 2. * radius_window
 
@@ -175,21 +190,23 @@ class Synthetic:
             ax.set_yticks(np.arange(25 * np.ceil(ymin_frc / 25), ymax_frc + 1, 25, dtype=int), minor=False)
 
 
+        """
          # Streamlines
         if self.dict_arg["plot_streamlines"]:
-            slData         = sl.Streamlines(self.pathObject, self.index, self.dict_dft)
+            slData         = sl.Streamlines(self.pathObject, self.index, user_settings)
             data_dict_sl   = slData.retrieveStreamLines()
             for j in range(len(data_dict_sl)):
                 x1_sl = data_dict_sl[j]["x"]
                 x2_sl = data_dict_sl[j]["y"]
 
-                linewidth = 0.2
+                linewidth = user_settings["streamlines_linewidth"]
                 if j >= 2*88-1: 
-                    linewidth = 1.0
+                    linewidth = 4 * linewidth
                     ax.scatter(x1_sl[0], x2_sl[0], s=10, color="C1")
 
-                ax.plot(x1_sl, x2_sl, linewidth=linewidth, color=self.dict_dft["color_streamlines"])
-                
+                ax.plot(x1_sl, x2_sl, linewidth=linewidth, color=user_settings["color_streamlines"])
+        """
+            
         output_path = image_dir_syn_fmt.format(resolution, wavelength)
         fig.savefig(os.path.join(output_path, file_name), bbox_inches="tight")
         plt.close()
@@ -473,3 +490,13 @@ class Synthetic:
             print("r0: ", r0)
             print("r1: ", r1)
             sys.exit()
+
+    def alter_default_settings(self, wavelength):
+        new_settings = copy.deepcopy(self.dict_dft)
+        if wavelength == 193:
+            new_settings["color_streamlines"] ="#1447EB"
+            new_settings["log"] = False
+        
+        else:
+            new_settings["log"] = True
+        return new_settings

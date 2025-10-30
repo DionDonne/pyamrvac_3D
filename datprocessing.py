@@ -100,30 +100,61 @@ class Dat:
         else:
             ad = {}
             regridded_data  = self.regridData(usr_amr_level)
-            field_list      = self.getAllFields()
+            field_list      = self.getNecessaryVariables()
+            
+            coordinates     = self.getCoordinates()
+            field_list.add(coordinates[0])
+            field_list.add(coordinates[1])
+            if self.dict_arg["dimension"] == 3: field_list.add(coordinates[2])
 
             for field in field_list:
-                ad[field] = regridded_data[field].flatten("F")
+                ad[field] = np.array(regridded_data[field]).flatten("F")
 
         self.full_ad      = ad   
 
         print("Number of blocks: {0:9d}".format(self.getNumberBlocks()))
         return [ds, ad]
 
-    def addCustomFields(self):
+    def getNecessaryVariables(self):
         variables = set()
-        if self.dict_arg["slice_scalar"] is not None: variables = variables.union(set(self.dict_arg["slice_scalar"]))
-        if self.dict_arg["volume_scalar"] is not None: variables = variables.union(set(self.dict_arg["volume_scalar"]))
-        if self.dict_arg["vector_scalar"] is not None: variables = variables.union(set(self.dict_arg["vector_scalar"]))
+        if self.dict_arg["slice_scalar"] is not None:        variables = variables.union(set(self.dict_arg["slice_scalar"]))
+        if self.dict_arg["volume_scalar"] is not None:       variables = variables.union(set(self.dict_arg["volume_scalar"]))
+        if self.dict_arg["vector_scalar"] is not None:       variables = variables.union(set(self.dict_arg["vector_scalar"]))
+        if self.dict_arg["quantitative_scalar"] is not None: variables = variables.union(set(["btot", "v"]))
+
+        return variables
+    
+
+    def addCustomFields(self):
+        variables = self.getNecessaryVariables()
 
         for variable in variables:
-            if variable == "j":
-                if "j1" in variables and "j2" in variables and "j3" in variables:
+
+            # Schlieren is calculated separately
+            if variable == "schlieren":
+                # Current density magnitude
+                    def _schlieren(field, data):
+                        return (
+                            np.log10(np.abs(
+                                data["amrvac", "gradRho"]
+                            ))
+                        )
+
+                    self.ds.add_field(
+                        name=("gas", "schlieren"),
+                        function=_schlieren,
+                        sampling_type="local",
+                        units="auto"
+                    )
+
+            elif variable == "j":
+                if "j1" in self.getAllFields() and "j2" in self.getAllFields() and "j3" in self.getAllFields():
+
                     # Current density magnitude
                     def _j(field, data):
                         return (
                             np.sqrt(
-                                data["amrvac", "j1"]**2
+                              data["amrvac", "j1"]**2
                             + data["amrvac", "j2"]**2
                             + data["amrvac", "j3"]**2
                             )
@@ -178,7 +209,7 @@ class Dat:
                 )
 
             # Velocity magnitude
-            elif variable == "v":
+            if variable == "v":
                 def _v(field,data):
                     rho = np.array(data["amrvac", "rho"])
                     v1  = np.array(data["amrvac", "m1"])  / rho
@@ -195,7 +226,7 @@ class Dat:
                     )
 
             # v1
-            elif variable == "v1":
+            if variable == "v" or variable == "v1":
                 def _v1(field,data):
                     rho = np.array(data["amrvac", "rho"])
                     v1  = np.array(data["amrvac", "m1"])  / rho
@@ -210,7 +241,7 @@ class Dat:
                     )
 
             # v2
-            elif variable == "v2":
+            if variable == "v" or variable == "v2":
                 def _v2(field,data):
                     rho = np.array(data["amrvac", "rho"])
                     v2  = np.array(data["amrvac", "m2"])  / rho
@@ -225,7 +256,7 @@ class Dat:
                     )
 
             # v3
-            elif variable == "v3":
+            if variable == "v" or variable == "v3":
                 def _v3(field, data):
                     rho = np.array(data["amrvac", "rho"])
                     v3  = np.array(data["amrvac", "m3"])  / rho
@@ -261,7 +292,7 @@ class Dat:
                     def _Btot(field, data):
                         return (
                             np.sqrt(
-                            data["amrvac", "b1tot"]**2
+                              data["amrvac", "b1tot"]**2
                             + data["amrvac", "b2tot"]**2
                             + data["amrvac", "b3tot"]**2
                             )
@@ -323,8 +354,6 @@ class Dat:
                         units="auto"
                     )
 
-                else:
-                    eh.Error().notImplemented()
 
             # Magnetic tension
             elif variable == "curv":
@@ -533,13 +562,20 @@ class Dat:
     # -- regriddedData (dict): dictionary of the regridded variables
     def regridData(self, level_amrvac):
         print("Regridding data")
+        regriddedData = None
         ds    = self.ds
 
         level = level_amrvac - 1
 
         dimensions = self.getDimensions()
         
-        regriddedData  = ds.r[::2**level*dimensions[0]*1j, ::2**level* dimensions[1]*1j, ::2**level*dimensions[2]*1j]
+        if self.dict_arg["dimension"] == 2.5:
+            slc = ds.slice(2, 0.0, center = (ds.domain_left_edge+ds.domain_right_edge)/2.)
+            regriddedData  = slc.to_frb(width = ds.domain_width[0], height = ds.domain_width[1], resolution = (ds.domain_dimensions*ds.refine_by**level)[0:2])
+    
+
+        elif self.dict_arg["dimension"] == 3:
+            regriddedData  = ds.r[::2**level*dimensions[0]*1j, ::2**level* dimensions[1]*1j, ::2**level*dimensions[2]*1j]
 
         return regriddedData
 
@@ -838,6 +874,7 @@ class Dat:
         boundaries          = self.getBoundariesCuttedGrid()
         x1min, x2min, x3min    = boundaries[:, 0] 
         x1max, x2max, x3max    = boundaries[:, 1] 
+        dimension = self.dict_arg["dimension"]
 
         cut_ad = self.full_ad
         if ad is not None: cut_ad = ad
@@ -848,29 +885,31 @@ class Dat:
         if amr_level == -1:
             cut_ad = cut_ad.cut_region(['(obj["{0:s}"] > {1:f})'.format(x1_str, float(x1min)*unit_length)])
             cut_ad = cut_ad.cut_region(['(obj["{0:s}"] > {1:f})'.format(x2_str, float(x2min)*unit_length)])
-            cut_ad = cut_ad.cut_region(['(obj["{0:s}"] > {1:f})'.format(x3_str, float(x3min)*unit_length)])
+            if dimension == 3: cut_ad = cut_ad.cut_region(['(obj["{0:s}"] > {1:f})'.format(x3_str, float(x3min)*unit_length)])
 
             cut_ad = cut_ad.cut_region(['(obj["{0:s}"] < {1:f})'.format(x1_str, float(x1max)*unit_length)])
             cut_ad = cut_ad.cut_region(['(obj["{0:s}"] < {1:f})'.format(x2_str, float(x2max)*unit_length)])
-            cut_ad = cut_ad.cut_region(['(obj["{0:s}"] < {1:f})'.format(x3_str, float(x3max)*unit_length)])
+            if dimension == 3: cut_ad = cut_ad.cut_region(['(obj["{0:s}"] < {1:f})'.format(x3_str, float(x3max)*unit_length)])
 
         # Uniform Grid
         else:
-            mask    = np.ones(shape=cut_ad[x1_str].size, dtype=bool)
+            mask    = np.ones(shape=np.shape(cut_ad[x1_str]), dtype=bool)
             
             mask_tmp_x  = cut_ad[x1_str] > float(x1min)*unit_length
             mask        = mask & mask_tmp_x
             mask_tmp_y  = cut_ad[x2_str] > float(x2min)*unit_length
             mask        = mask & mask_tmp_y
-            mask_tmp_z  = cut_ad[x3_str] > float(x3min)*unit_length
-            mask        = mask & mask_tmp_z
+            if dimension == 3: 
+                mask_tmp_z  = cut_ad[x3_str] > float(x3min)*unit_length
+                mask        = mask & mask_tmp_z
 
             mask_tmp_x    = cut_ad[x1_str] < float(x1max)*unit_length
             mask        = mask & mask_tmp_x
             mask_tmp_y    = cut_ad[x2_str] < float(x2max)*unit_length
             mask        = mask & mask_tmp_y
-            mask_tmp_z    = cut_ad[x3_str] < float(x3max)*unit_length
-            mask        = mask & mask_tmp_z
+            if dimension == 3: 
+                mask_tmp_z    = cut_ad[x3_str] < float(x3max)*unit_length
+                mask        = mask & mask_tmp_z
 
             cut_ad = self.clipUniformGrid(cut_ad, mask)
 
@@ -881,10 +920,49 @@ class Dat:
 
     # Cut the uniform data using a mask
     def clipUniformGrid(self, ad, mask):
-        field_list      = self.getAllFields()
+        field_list      = self.getNecessaryVariables()
+        coordinates     = self.getCoordinates()
+        x1              = coordinates[0]
+        x2              = coordinates[1]
+        x3              = coordinates[2]
 
-        for field in field_list:
-            ad[field] = ad[field][mask] 
+        field_list.add(x1)
+        field_list.add(x2)
+        if self.dict_arg["dimension"] == 3: field_list.add(x3)
+        
+        field_list = list(field_list)
+
+        # Mask 
+        if len(np.shape(mask)) > 1:
+            if self.dict_arg["dimension"] > 2.:
+                index_x2min_array = np.argwhere(mask[:,0] == True)
+                index_x2max_array = None
+                index_x1min_array = np.argwhere(mask[0] == True)
+                index_x1max_array = None
+
+                index_x1min =  0
+                index_x1max = -1
+                index_x2min =  0
+                index_x2max = -1
+                if len(index_x2min_array) > 0: 
+                    index_x2min = index_x2min_array[0][0]
+                    index_x2max_array = np.argwhere(mask[:,0][index_x2min: ] == False)
+
+                if len(index_x2max_array) > 0: index_x2max = index_x2max_array[0][0]
+                if len(index_x1min_array) > 0: 
+                    index_x1min = index_x1min_array[0][0]
+                    index_x1max_array = np.argwhere(mask[0][index_x1min: ] == False)
+                if len(index_x1max_array) > 0: index_x1max = index_x1max_array[0][0]
+
+                for field in field_list:
+                    ad[field] = ad[field][index_x2min:index_x2max, index_x1min:index_x2max] 
+
+            else:
+                eh.Error().notImplemented()
+
+        else:
+            for field in field_list:
+                ad[field] = ad[field][mask] 
 
         return ad
 

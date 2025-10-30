@@ -17,6 +17,11 @@ import time, sys
 import matplotlib as mpl
 from mpi4py import MPI
 
+# Initialise MPI 
+comm = MPI.COMM_WORLD
+size = comm.Get_size()
+rank = comm.Get_rank() 
+
 default_settings_path   = "defaultSettings.json"
 default_settings        = jp.JSON(default_settings_path).json_dict
 
@@ -58,7 +63,7 @@ variable_array_1D       = np.zeros(len(datList))
 # Making paths of standard data
 dimension               = arguments_dictionary["dimension"]
 image_dir_vis_fmt       = os.path.join(path_data, "png/{0:.1f}D/{1:s}")
-if arguments_dictionary["visualise"]:
+if arguments_dictionary["visualise"] and rank == 0:
     if dimension < 3:
         for variable in arguments_dictionary["slice_scalar"]:
             variable_output_path = image_dir_vis_fmt.format(dimension, variable)
@@ -67,7 +72,7 @@ if arguments_dictionary["visualise"]:
 # Making paths of synthetic data
 image_dir_syn_fmt       = os.path.join(path_data, "png/homemade_EUV/{0:s}/{1:d}")
 resolutions_syn         = None
-if arguments_dictionary["synthesise"]:
+if arguments_dictionary["synthesise"] and rank == 0:
     resolutions_syn = ["highres"]
     if arguments_dictionary["ires"]: resolutions_syn.append("ires")
     for resolution in resolutions_syn:
@@ -75,26 +80,22 @@ if arguments_dictionary["synthesise"]:
                 if not os.path.isdir(image_dir_syn_fmt.format(resolution, wavelength)): 
                     os.makedirs(image_dir_syn_fmt.format(resolution, wavelength))
 
-# Initialise MPI 
-comm = MPI.COMM_WORLD
-size = comm.Get_size()
-rank = comm.Get_rank() 
-
 # Delete existing data files that will be processed
+quant_none = qs.Quant(None, pathObject, None, None, path_data, None)
 if arguments_dictionary["quantify"]: 
-    quant_none              = qs.Quant(None, pathObject, None, None, None, None)
     if quantitative_scalars is not None and arguments_dictionary["write_mode"] is None:
         for i in range(len(quantitative_scalars)):
-            dimension                           = 1
+            dimension_quant                     = 1
             qsc                                 = quantitative_scalars[i]
             data_type                           = data_types[0]
             if len(data_types) > 1: data_type   = data_types[i]
             
 
             file_name, folder_name, header      = quant_none.fileDetails(scalar=qsc, data_type=data_type)
-            data_path                           = os.path.join(path_data, "txt/{0:d}D/{1:s}/{2:s}".format(dimension, folder_name, file_name))
+            data_path                           = os.path.join(path_data, "txt/{0:d}D/{1:s}/{2:s}".format(dimension_quant, folder_name, file_name))
 
-            if os.path.isfile(data_path): os.remove(data_path)
+            if rank == 0 and arguments_dictionary["write_mode"] != "a":
+                if os.path.isfile(data_path): os.remove(data_path)
 
 def main():
     # Not beautiful coding I know
@@ -179,6 +180,7 @@ def main():
             processData(index, index_min=index_min, index_max=index_max)
 
     
+        comm.Barrier()
         t2 = time.time()
         if (arguments_dictionary['visualise'] or arguments_dictionary["synthesise"]) and default_settings["animate"]:
             comm.Barrier()
@@ -203,6 +205,19 @@ def main():
                             image_dir_syn = image_dir_syn_fmt.format(resolution, wavelength)
                             animate(image_dir_syn, start_number=animate_start_number) 
 
+        # Sort scalar files if MPI was used
+        if (arguments_dictionary['quantify'] and size > 1 and rank == 0):
+            if quantitative_scalars is not None:
+                for i in range(len(quantitative_scalars)):
+                    dimension_quant                     = 1
+                    qsc                                 = quantitative_scalars[i]
+                    data_type                           = data_types[0]
+                    if len(data_types) > 1: data_type   = data_types[i]
+                    
+                    file_name, folder_name, header      = quant_none.fileDetails(scalar=qsc, data_type=data_type)
+                    data_path                           = os.path.join(path_data, "txt/{0:d}D/{1:s}/{2:s}".format(dimension_quant, folder_name, file_name))
+                    print("Going to sort")
+                    quant_none.sortFile(file_name, folder_name, data_path, header)
 
     else:
         if rank == 0:
@@ -232,11 +247,12 @@ def processData(index, index_min=-1, index_max=-1):
     if plot_streamlines and not pathObject.indexTxtExists(index):
                     eh.Error().noTxtFiles(index)
 
-    datFile     = None
+    datFile      = None
     quant_object = None
+    enable_units = False
     if dat_loaded:
         datFilePath     = pathObject.getFileFromIndex(index)[0]
-        datFile         = dp.Dat(datFilePath, arguments_dictionary, default_settings) 
+        datFile         = dp.Dat(datFilePath, arguments_dictionary, default_settings, enable_units=enable_units) 
         quant_object    = qs.Quant(datFile, pathObject, arguments_dictionary, default_settings, path_data, index)
 
     if arguments_dictionary["visualise"]:
@@ -247,8 +263,7 @@ def processData(index, index_min=-1, index_max=-1):
                 image_dir_vis_variable = image_dir_vis_fmt.format(dimension, arguments_dictionary["slice_scalar"][variable_index])
                 visualiseDat.makePlot(variable_index, image_dir_vis_variable)
 
-
-        elif arguments_dictionary["dimension"] == 3:
+        elif dimension == 3:
             visualiseDat = vz3.ThreeD(pathObject, datFile, arguments_dictionary, default_settings, index=index, quant=quant_object)
             
             # Pyvista does not allow a screenshot to be taken after the interactive window has been
@@ -273,7 +288,6 @@ def processData(index, index_min=-1, index_max=-1):
                 data_type                           = data_types[0]
                 if len(data_types) > 1: data_type   = data_types[i]
 
-                print("Quantifying the {0:s}".format(qsc))
                 quant_object.calculate(scalar=qsc, data_type=data_type)
 
         if rays is not None:

@@ -4,18 +4,20 @@
     "x1min": "min",
     "x1max": "max",
 
-    "x2min": "min",
-    "x2max": 75.0,
+    "x2min":  0.0,
+    "x2max":  125,
 
     "x3min": "min",
     "x3max": "max",
 
 
     "2.#################################": "visualisation 2D",
-    "Nx1vec": 10,
-    "Nx2vec": 10,
+    "Nx1vec": 20,
+    "Nx2vec": 30,
     "uniform_length_vectors": "True",
-    "color_streamlines": "blue",
+    "color_streamlines": "black",
+    "streamlines_linewidth": 0.75,
+    "fontsize_title": 22,
 
     "3.#################################": "visualisation 3D",
 
@@ -30,7 +32,7 @@
     "background_color":"white",
 
     "cmap_volume": "viridis",
-    "cmap_slice": "gist_heat_r",
+    "cmap_slice": "Spectral_r",
     "cmap_streamlines": "Greys",
 
     "n_slices": 1,
@@ -77,7 +79,7 @@
     "colorbar_label_font_size": 50,
     "colorbar_vertical": "False",
     "colorbar_outline": "False",
-    "colorbar_slice_label_format": "%.2f",
+    "colorbar_slice_label_format": "%.1f",
     "colorbar_volume_label_format": "%.2f",
     "colorbar_streamlines_label_format": "%.2f",
     "colorbar_font": "times",
