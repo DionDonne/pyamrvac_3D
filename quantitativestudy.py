@@ -112,7 +112,7 @@ class Quant:
                 header              = np.array(["time [code]", "kinetic [code]", "potential [code]", "magnetic [code]", "div S [code]"])
 
             elif scalar == "evaporation":
-                header              = np.array(["time [code]", "averaged_171 [DN/S]", "averaged_304 [DN/S]", "average_density [code]", "average_temperature [code]", "average_net_heat [code]", "average_j [code]"])
+                header              = np.array(["time [code]", "averaged_171 [DN/S]", "averaged_304 [DN/S]", "average_density [code]", "average_temperature [code]", "average_H0 [code]", "average_Lambda [code]", "average_j [code]", "average_tc [code]", "average_ce [code]", "average_divS [code]", "average_gw [code]"])
 
             elif scalar == "frinterior":
                 header              = np.array(["time [code]", "masked_area [code]", "averaged_rho [code]", "averaged_p [code]", "averaged_Te [code]", "averaged_btot [code]", "averaged_v2 [code]", "averaged_netheat [code]", "averaged_FLor [code]", "averaged_j [code]"])
@@ -227,14 +227,13 @@ class Quant:
         surface     = self.dat.full_ad["dx"]**2
         delta_l     = 1.0
         vol         = surface * delta_l  # 2.5D
-        mask        = np.logical_and(self.dat.full_ad["y"] < 200.0, np.abs(self.dat.full_ad["x"]) < 25.0)
         #unit_energy = self.dat.full_ad.ds.pressure_unit * self.dat.full_ad.ds.length_unit**3
 
-        mag_energy = np.sum(vol[mask] * self.dat.full_ad["btot"][mask]**2 / 2.)
-        kin_energy = np.sum(vol[mask] * self.dat.full_ad["rho"][mask] * self.dat.full_ad["v"][mask]**2 / 2.)
-        pot_energy = np.sum(vol[mask] * self.dat.full_ad["e"][mask])
+        mag_energy = np.sum(vol * self.dat.full_ad["btot"]**2 / 2.)
+        kin_energy = np.sum(vol * self.dat.full_ad["rho"] * self.dat.full_ad["v"]**2 / 2.)
+        pot_energy = np.sum(vol * self.dat.full_ad["e"])
         poynting   = 0.
-        if "divS" in self.dat.getAllFields(): poynting = np.sum(vol[mask] * self.dat.full_ad["divS"][mask])
+        if "divS" in self.dat.getAllFields(): poynting = np.sum(vol * self.dat.full_ad["divS"])
 
         data[0, 1:5] = np.array([kin_energy, pot_energy, mag_energy, poynting]) #* unit_energy
 
@@ -352,8 +351,9 @@ class Quant:
 
         return data
 
+
     def calcEvaporation(self):
-        data        = np.zeros(shape=(1, 7))
+        data        = np.zeros(shape=(1, 12))
         time        = self.dat.getTime()
         boundaries_full         = self.dat.getBoundariesGrid()
         xmin_full, xmax_full    = boundaries_full[0, :]
@@ -372,19 +372,24 @@ class Quant:
         x2_frc            = float(data_dict_sl[index_frc]["y"][0])
 
         # Synthetic data
-        output_path       = os.path.join(r"~/Downloads")
+        image_dir_syn_fmt       = os.path.join(self.path_object.path, "png/homemade_EUV/{0:s}/{1:d}")
         synObj            = syn.Synthetic(self.path_object, self.dat, self.dict_arg, self.dict_dft, self.index)
-        synObj.create(output_path)
+        synObj.create(image_dir_syn_fmt)
 
         data_171          = synObj.image_ires[171]
         data_304          = synObj.image_ires[304]
         data_rho          = self.dat.full_ad["rho"]
-        data_netheat      = self.dat.full_ad["netheat"]
+        data_H0           = self.dat.full_ad["H0"]
+        data_lambda       = self.dat.full_ad["Lambda"]
         data_j            = self.dat.full_ad["j"]
         data_Te           = self.dat.full_ad["Te"]
         data_x            = self.dat.full_ad["x"]
         data_y            = self.dat.full_ad["y"] 
         data_dx           = self.dat.full_ad["dx"]
+        data_tc           = self.dat.full_ad["tc"]
+        data_ce           = self.dat.full_ad["ce"]
+        data_divS         = self.dat.full_ad["divS"]
+        data_gw           = self.dat.full_ad["gw"]
         prom_mask         = data_Te < 0.1
 
         y_prom_min        = 0.0
@@ -425,6 +430,7 @@ class Quant:
         y_index_ires_min  = int( (ymax_full - y_ires_max) // dx_ires)
         y_index_ires_max  = int( (ymax_full - y_ires_min) // dx_ires)
 
+    
         def draw(wavelength):
             ymax_full_index = ymax_full // dx_ires + 1
             xmin_plot = x_index_ires_min * dx_ires + xmin_full
@@ -515,17 +521,30 @@ class Quant:
         data_mask           = (x_ires_min < data_x) & (data_x < x_ires_max) & (y_ires_min < data_y) & (data_y < y_ires_max)
         data_rho_masked     = data_rho[data_mask]
         data_Te_masked      = data_Te[data_mask]
-        data_netheat_masked = data_netheat[data_mask]
+        data_H0_masked      = data_H0[data_mask]
+        data_lambda_masked  = data_lambda[data_mask]
         data_j_masked       = data_j[data_mask]
         data_area_masked    = data_dx[data_mask]**2
-        average_density     = np.sum(data_rho_masked * data_area_masked)      / np.sum(data_area_masked)
-        average_temperature = np.sum(data_Te_masked * data_area_masked)       / np.sum(data_area_masked)
-        average_netheat     = np.sum(data_netheat_masked * data_area_masked ) / np.sum(data_area_masked)
-        average_j           = np.sum(data_j_masked * data_area_masked )       / np.sum(data_area_masked)
-        data[0, :] = np.array([time, averaged_171, averaged_304, average_density, average_temperature, average_netheat, average_j])
+        data_tc_masked      = data_tc[data_mask]
+        data_ce_masked      = data_ce[data_mask]
+        data_divS_masked    = data_divS[data_mask]
+        data_gw_masked      = data_gw[data_mask]
+
+
+        average_density     = np.sum(data_rho_masked     * data_area_masked) / np.sum(data_area_masked)
+        average_temperature = np.sum(data_Te_masked      * data_area_masked) / np.sum(data_area_masked)
+        average_H0          = np.sum(data_H0_masked      * data_area_masked) / np.sum(data_area_masked)
+        average_lambda      = np.sum(data_lambda_masked  * data_area_masked) / np.sum(data_area_masked)
+        average_j           = np.sum(data_j_masked       * data_area_masked) / np.sum(data_area_masked)
+        average_tc          = np.sum(data_tc_masked      * data_area_masked) / np.sum(data_area_masked)
+        average_ce          = np.sum(data_ce_masked      * data_area_masked) / np.sum(data_area_masked)
+        average_divS        = np.sum(data_divS_masked    * data_area_masked) / np.sum(data_area_masked)
+        average_gw          = np.sum(data_gw_masked      * data_area_masked) / np.sum(data_area_masked)
+        
+        data[0, :] = np.array([time, averaged_171, averaged_304, average_density, average_temperature, average_H0, average_lambda, average_j, average_tc, average_ce, average_divS, average_gw])
 
         return data
-
+    
     def calcAverageProm(self):
         data        = np.zeros(shape=(1, 5))
         time        = self.dat.getTime()        

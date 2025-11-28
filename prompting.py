@@ -73,11 +73,11 @@ class Order:
             dimension           = 3
             plot_volume         = True
             plot_streamlines    = True
-            vsc                 = "Te"
+            vsc                 = "indflux1"
             ssc                 ="Te"
-            path                = r"/run/media/diond/MyBook/amrvac/tests/levitation_condensation_3D/final_better_refinement/data/lvl5"
+            path                = r"/volume2/scratch/diond/amrvac/tests/levitation_condensation_3D/numerical_resistivity/output/lvl5"
             #path                = r"~/Downloads/"
-            index               = "0"
+            index               = "220"
             slclim               = "0.5:1 0.5:1.5"
             vlim                = "0.8:0.9"
             vclim               = "0.:1.8"
@@ -99,7 +99,7 @@ class Order:
             # Synthesise
             wavelengths = "193"
 
-            argv = ["python ", "-v", "-p", path, "-d", dimension, "--vsc", vsc, "--vlim", vlim, "--index", index]
+            argv = ["python ", "-v", "-p", path, "-d", dimension, "--vsc", vsc, "--index", index]
             print(argv)
             self.readCommand(argv[1:])
 

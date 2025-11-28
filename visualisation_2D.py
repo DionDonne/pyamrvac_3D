@@ -89,6 +89,14 @@ class TwoD:
 
         data            = np.array(self.dat.full_ad[variable])
         label           = r"{0:s} [{1:s}]".format(variable, self.dat.getUnit(variable))
+        if variable == "ce":        label = r"Compressional Energy Rate [code]"
+        elif variable == "divS":    label = r"Poynting Energy Rate [code]"
+        elif variable == "oh":      label = r"Ohmic Heating Rate [code]"
+        elif variable == "gw":      label = r"Gravity Energy Rate [code]"
+        elif variable == "tc":      label = r"Thermal Conduction [code]"
+        elif variable == "pmag2min":label = r"$-\partial_y (B^2/ 2)$ [code]"
+        elif variable == "Lambda":  label = r"Radiative Cooling Rate [code]"
+        elif variable == "H":       label = r"Background Heating Rate [code]"
         if self.dict_arg["log"]: 
             data  = np.log10(data)
             label           = r"$\log \,$ {0:s} [{1:s}]".format(variable, self.dat.getUnit(variable))

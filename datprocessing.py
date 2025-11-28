@@ -111,7 +111,6 @@ class Dat:
                 ad[field] = np.array(regridded_data[field]).flatten("F")
 
         self.full_ad      = ad   
-
         print("Number of blocks: {0:9d}".format(self.getNumberBlocks()))
         return [ds, ad]
 
@@ -120,7 +119,7 @@ class Dat:
         if self.dict_arg["slice_scalar"] is not None:        variables = variables.union(set(self.dict_arg["slice_scalar"]))
         if self.dict_arg["volume_scalar"] is not None:       variables = variables.union(set(self.dict_arg["volume_scalar"]))
         if self.dict_arg["vector_scalar"] is not None:       variables = variables.union(set(self.dict_arg["vector_scalar"]))
-        if self.dict_arg["quantitative_scalar"] is not None: variables = variables.union(set(["btot", "v"]))
+        if self.dict_arg["quantitative_scalar"] is not None: variables = variables.union(set(["btot", "v", "j"]))
 
         return variables
     
@@ -130,22 +129,35 @@ class Dat:
 
         for variable in variables:
 
+            if variable == "pmag2min":
+                def _pmag2min(field, data):
+                    return (
+                            -data["amrvac", "pmag2"]
+                    )
+
+                self.ds.add_field(
+                    name=("gas", "pmag2min"),
+                    function=_pmag2min,
+                    sampling_type="local",
+                    units="auto"
+                )
+                
             # Schlieren is calculated separately
             if variable == "schlieren":
                 # Current density magnitude
-                    def _schlieren(field, data):
-                        return (
-                            np.log10(np.abs(
-                                data["amrvac", "gradRho"]
-                            ))
-                        )
-
-                    self.ds.add_field(
-                        name=("gas", "schlieren"),
-                        function=_schlieren,
-                        sampling_type="local",
-                        units="auto"
+                def _schlieren(field, data):
+                    return (
+                        np.log10(np.abs(
+                            data["amrvac", "gradRho"]
+                        ))
                     )
+
+                self.ds.add_field(
+                    name=("gas", "schlieren"),
+                    function=_schlieren,
+                    sampling_type="local",
+                    units="auto"
+                )
 
             elif variable == "j":
                 if "j1" in self.getAllFields() and "j2" in self.getAllFields() and "j3" in self.getAllFields():
@@ -169,6 +181,25 @@ class Dat:
 
                 else:
                     eh.Error().notImplemented()
+
+            elif variable == "ohm":
+                # Current density magnitude
+                def _ohm(field, data):
+                    return (
+                        0.001 * (
+                            data["amrvac", "j1"]**2
+                        + data["amrvac", "j2"]**2
+                        + data["amrvac", "j3"]**2
+                        )
+                    )
+
+                self.ds.add_field(
+                    name=("gas", "ohm"),
+                    function=_ohm,
+                    sampling_type="local",
+                    units="auto"
+                )
+            
 
                 # Magnetic field magnitude
             elif variable == "FLor":
