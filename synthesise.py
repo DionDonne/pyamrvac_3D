@@ -146,8 +146,7 @@ class Synthetic:
         ax.yaxis.set_minor_locator(MultipleLocator(5))
         ax.yaxis.set_major_locator(MultipleLocator(25))
 
-        #ax.set_title("t = {0:6.0f} {1:s}".format(self.dat.getTime(), self.dat.getUnit("time")), fontsize=user_settings["fontsize_title"])+
-        ax.set_title("t = {0:6.1f} {1:s}".format(self.dat.getTime() * 8.58 / 60., "min"), fontsize=user_settings["fontsize_title"])
+        ax.set_title("t = {0:6.0f} {1:s}".format(self.dat.getTime(), self.dat.getUnit("time")), fontsize=user_settings["fontsize_title"])
 
         ax.tick_params(axis="both")
         ax.set_aspect('equal')

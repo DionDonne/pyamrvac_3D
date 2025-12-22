@@ -119,6 +119,9 @@ class Quant:
                 
             elif scalar == "average_prom":
                 header              = np.array(["time [code]", "masked_area [code]", "averaged_rho [code]", "averaged_Te [code]", "prom_mass [code]"])
+
+            elif scalar == "Erec":
+                header              = np.array(["time [code]", "x [code]", "y [code]", "Erec [code]"])
         return [file_name, folder_name, header]
 
     def calcMass(self):
@@ -492,7 +495,8 @@ class Quant:
             x_label            = r"$x \ [\mathrm{Mm}]$"
             y_label            = r"$y \ [\mathrm{Mm}]$"
             
-            ax.set_title("t = {0:6.0f} {1:s}".format(time, self.dat.getUnit("time")), fontsize=self.dict_dft["fontsize_title"])
+            #ax.set_title("t = {0:6.0f} {1:s}".format(time, self.dat.getUnit("time")), fontsize=self.dict_dft["fontsize_title"])
+            ax.set_title("t = {0:6.1f} {1:s}".format(time * 8.5873143947605932 / 60.0, "min"), fontsize=self.dict_dft["fontsize_title"])
             ax.tick_params(axis="both")
             ax.set_aspect('equal')
             ax.set_xlabel(x_label)
@@ -572,7 +576,29 @@ class Quant:
 
         return data
 
+    def calcErec(self):
+        data        = np.zeros(shape=(1, 4))
+        time        = self.dat.getTime()   
 
+        v1 = np.array(self.dat.full_ad["amrvac", "m1"]) / np.array(self.dat.full_ad["amrvac", "rho"]) * 11645084.295622544
+        v2 = np.array(self.dat.full_ad["amrvac", "m2"]) / np.array(self.dat.full_ad["amrvac", "rho"]) * 11645084.295622544
+        c  = 29979245800.0
+
+        Erec =  (0.001*np.array(self.dat.full_data["amrvac", "j3"]) * 1.5896466380078866E-009 * 1164508429562254.5 + 
+                 np.array(self.dat.full_ad["amrvac", "b1tot"] * 1.9976088799077159 * v2) / c  - 
+                 np.array(self.dat.full_ad["amrvac", "b2tot"] * 1.9976088799077159 * v1) / c )
+        
+    
+        index_max  = np.argmax(Erec)
+
+        Erec_SI    = Erec
+        Erec_max   = Erec[index_max] 
+        x_Erec_max = self.dat.full_ad["x"][index_max]
+        y_Erec_max = self.dat.full_ad["y"][index_max] 
+        
+        data[0, :] = np.array([time, x_Erec_max, y_Erec_max, Erec_max])
+
+        return data
 
     def interpolate_slice(self, variable_name, coordinate_name, axis_int, axis_dx_name, bound, slice_data, mask=None, tolerance=0.001):
         data        = slice_data
@@ -702,7 +728,7 @@ class Quant:
             for row in data:
                 line = ""
                 for data_val in row:
-                    line += "{0:35.5e}".format(data_val)
+                    line += "{0:35.8e}".format(data_val)
 
                 line += "\n"
                 file.write(line)
@@ -726,7 +752,7 @@ class Quant:
             for row in data:
                 line = ""
                 for data_val in row:
-                    line += "{0:35.5e}".format(data_val)
+                    line += "{0:35.8e}".format(data_val)
 
                 line += "\n"
                 file.write(line)

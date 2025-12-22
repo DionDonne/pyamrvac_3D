@@ -127,7 +127,39 @@ class Dat:
     def addCustomFields(self):
         variables = self.getNecessaryVariables()
 
-        for variable in variables:
+        for variable in variables: 
+            if variable == "mach":
+		def _mach(field,data):
+		    va = np.sqrt(np.array(data["amrvac", "b1tot"])**2 + np.array(data["amrvac", "b2tot"])**2 + np.array(data["amrvac", "b3tot"])**2 )
+                    v1 = np.array(data["amrvac", "m1"]) / np.array(data["amrvac", "rho"])
+                    return v1 / va
+
+                self.ds.add_field(
+                    name=("gas", "mach"),
+                    function=_mach,
+                    sampling_type="local",
+                    units="auto"
+                )
+
+
+            if variable == "Erec":
+                def _Erec(field, data):
+                    v1 = np.array(data["amrvac", "m1"]) / np.array(data["amrvac", "rho"]) * 11645084.295622544
+                    v2 = np.array(data["amrvac", "m2"]) / np.array(data["amrvac", "rho"]) * 11645084.295622544
+                    c  = 29979245800.0
+
+                    return (
+                            0.001*np.array(data["amrvac", "j3"]) * 1.5896466380078866E-009 * 1164508429562254.5 + 
+                            np.array(data["amrvac", "b1tot"] * 1.9976088799077159 * v2) / c  - 
+                            np.array(data["amrvac", "b2tot"] * 1.9976088799077159 * v1) / c
+                    )
+
+                self.ds.add_field(
+                    name=("gas", "Erec"),
+                    function=_Erec,
+                    sampling_type="local",
+                    units="auto"
+                ) 
 
             if variable == "pmag2min":
                 def _pmag2min(field, data):

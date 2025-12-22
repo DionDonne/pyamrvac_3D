@@ -148,7 +148,8 @@ class TwoD:
             ax.quiver(X1, X2, V1, V2, units="xy")
 
         # Save
-        ax.set_title("t = {0:6.0f} {1:s}".format(self.dat.getTime(), self.dat.getUnit("time")), fontsize=user_settings["fontsize_title"])
+        #ax.set_title("t = {0:6.0f} {1:s}".format(self.dat.getTime(), self.dat.getUnit("time")), fontsize=user_settings["fontsize_title"])
+        ax.set_title("t = {0:6.1f} {1:s}".format(self.dat.getTime() * 8.5873143947605932 / 60.0, "min"), fontsize=user_settings["fontsize_title"]) #DION
         ax.set_xlabel("$x$ [Mm]")
         ax.set_ylabel("$y$ [Mm]")
         ax.set_aspect("equal")
