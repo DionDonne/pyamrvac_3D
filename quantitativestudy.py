@@ -607,7 +607,7 @@ class Quant:
         index_separatrix = 2*88 
         if (len(data_dict_sl[index_separatrix + 1]["x"]) > len(data_dict_sl[index_separatrix]["x"])): index_separatrix += 1
         x1_sep            = data_dict_sl[index_separatrix]["x"][0]
-        x2_sep            = data_dict_sl[index_separatrix]["y"][0]
+        x2_sep            = data_dict_sl[index_separatrix]["y"][0] - 0.5 # The separatrix tracking is artificially incremented by 0.5 to track the upper separatrix 
 
         r0 = np.array([x1_sep - 1., x2_sep, 0.5])
         r1 = np.array([x1_sep + 1., x2_sep, 0.5])
