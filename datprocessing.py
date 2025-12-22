@@ -129,8 +129,9 @@ class Dat:
 
         for variable in variables: 
             if variable == "mach":
-		def _mach(field,data):
-		    va = np.sqrt(np.array(data["amrvac", "b1tot"])**2 + np.array(data["amrvac", "b2tot"])**2 + np.array(data["amrvac", "b3tot"])**2 )
+                def _mach(field,data):
+                    btot = np.sqrt(np.array(data["amrvac", "b1tot"])**2 + np.array(data["amrvac", "b2tot"])**2 + np.array(data["amrvac", "b3tot"])**2 )
+                    va   = btot / np.sqrt(np.array(data["amrvac", "rho"]))
                     v1 = np.array(data["amrvac", "m1"]) / np.array(data["amrvac", "rho"])
                     return v1 / va
 
@@ -140,6 +141,8 @@ class Dat:
                     sampling_type="local",
                     units="auto"
                 )
+
+                
 
 
             if variable == "Erec":
