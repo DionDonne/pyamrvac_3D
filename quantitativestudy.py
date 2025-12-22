@@ -56,6 +56,7 @@ class Quant:
                 elif scalar == "evaporation":   data = self.calcEvaporation()
                 elif scalar == "frinterior":    data = self.calcAverageFluxRopeInterior()
                 elif scalar == "average_prom":  data = self.calcAverageProm()
+                elif scalar == "xpoint":        data = self.calcAroundXPoint()
 
                 file_name, folder_name, header = self.fileDetails(scalar=scalar, data_type=data_type)
                 write_mode = 'a'
@@ -354,7 +355,6 @@ class Quant:
 
         return data
 
-
     def calcEvaporation(self):
         data        = np.zeros(shape=(1, 12))
         time        = self.dat.getTime()
@@ -600,6 +600,34 @@ class Quant:
 
         return data
 
+    def calcAroundXPoint(self):
+        # Streamline data
+        slData            = sl.Streamlines(self.path_object, self.index, self.dict_dft)
+        data_dict_sl      = slData.retrieveStreamLines()
+        index_separatrix = 2*88 
+        if (len(data_dict_sl[index_separatrix + 1]["x"]) > len(data_dict_sl[index_separatrix]["x"])): index_separatrix += 1
+        x1_sep            = data_dict_sl[index_separatrix]["x"][0]
+        x2_sep            = data_dict_sl[index_separatrix]["y"][0]
+
+        r0 = np.array([x1_sep - 1., x2_sep, 0.5])
+        r1 = np.array([x1_sep + 1., x2_sep, 0.5])
+        ray_data = self.calcRay(r0, r1)
+
+        file_name           = file_name_format_ray.format(self.index)
+        folder_name         = "{0:s}/{1:s}".format(data_folder_ray, "xpoint")
+
+        variables           = self.dat.getAllFields()
+        units               = self.dat.getAllUnits()
+        n_variables         = len(variables)
+        header              = []
+        for i in range(n_variables):
+            variable        = variables[i]
+            unit            = units[i]
+            header.append("{0:s} [{1:s}]".format(variable, unit))
+
+        write_mode  = "w"
+        self.writeData(file_name, folder_name, ray_data, 1, header, write_mode)
+
     def interpolate_slice(self, variable_name, coordinate_name, axis_int, axis_dx_name, bound, slice_data, mask=None, tolerance=0.001):
         data        = slice_data
         N           = len(data[variable_name][mask])
@@ -709,12 +737,38 @@ class Quant:
         return data
 
     def writeData(self, data_name, data_folder, data, dimension, header, write_mode):
-        self.path_object.createDir(self.output_dir, "txt", data_folder, dimension)
-        data_path = os.path.join(self.output_dir, "txt/{0:d}D/{1:s}/{2:s}".format(dimension, data_folder, data_name))
+        if data is not None:
+            self.path_object.createDir(self.output_dir, "txt", data_folder, dimension)
+            data_path = os.path.join(self.output_dir, "txt/{0:d}D/{1:s}/{2:s}".format(dimension, data_folder, data_name))
 
-        if write_mode == "a":
-            if not os.path.isfile(data_path): 
+            if write_mode == "a":
+                if not os.path.isfile(data_path): 
+                    file = open(data_path, "w")
+
+                    # Write header
+                    line = ''
+                    for title in header:
+                        line += title.rjust(35)
+                    
+                    line += "\n"
+                    file.write(line)
+
+                file = open(data_path, write_mode)
+                for row in data:
+                    line = ""
+                    for data_val in row:
+                        line += "{0:35.8e}".format(data_val)
+
+                    line += "\n"
+                    file.write(line)
+
+                file.close()
+
+            # In this write mode, header and data should be written at the same time
+            if write_mode == "w":
                 file = open(data_path, "w")
+
+                if "ray" in data_name: file.write("time = {0:f} s\n".format(self.dat.getTime()))
 
                 # Write header
                 line = ''
@@ -724,40 +778,15 @@ class Quant:
                 line += "\n"
                 file.write(line)
 
-            file = open(data_path, write_mode)
-            for row in data:
-                line = ""
-                for data_val in row:
-                    line += "{0:35.8e}".format(data_val)
+                for row in data:
+                    line = ""
+                    for data_val in row:
+                        line += "{0:35.8e}".format(data_val)
 
-                line += "\n"
-                file.write(line)
+                    line += "\n"
+                    file.write(line)
 
-            file.close()
-
-        # In this write mode, header and data should be written at the same time
-        if write_mode == "w":
-            file = open(data_path, "w")
-
-            if "ray" in data_name: file.write("time = {0:f} s\n".format(self.dat.getTime()))
-
-            # Write header
-            line = ''
-            for title in header:
-                line += title.rjust(35)
-            
-            line += "\n"
-            file.write(line)
-
-            for row in data:
-                line = ""
-                for data_val in row:
-                    line += "{0:35.8e}".format(data_val)
-
-                line += "\n"
-                file.write(line)
-
-            file.close()
+                file.close()
 
     # Due to MPI, files are written randomly. So at the final index, sort the file according to time
     def sortFile(self, file_name, folder_name, data_path, header):
