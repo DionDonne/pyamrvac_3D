@@ -142,9 +142,6 @@ class Dat:
                     units="auto"
                 )
 
-                
-
-
             if variable == "Erec":
                 def _Erec(field, data):
                     v1 = np.array(data["amrvac", "m1"]) / np.array(data["amrvac", "rho"]) * 11645084.295622544
