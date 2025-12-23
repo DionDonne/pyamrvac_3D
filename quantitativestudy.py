@@ -57,6 +57,7 @@ class Quant:
                 elif scalar == "frinterior":    data = self.calcAverageFluxRopeInterior()
                 elif scalar == "average_prom":  data = self.calcAverageProm()
                 elif scalar == "xpoint":        data = self.calcAroundXPoint()
+                elif scalar == "sizefr":        data = self.calcSizeFluxRope()
 
                 file_name, folder_name, header = self.fileDetails(scalar=scalar, data_type=data_type)
                 write_mode = 'a'
@@ -121,8 +122,10 @@ class Quant:
             elif scalar == "average_prom":
                 header              = np.array(["time [code]", "masked_area [code]", "averaged_rho [code]", "averaged_Te [code]", "prom_mass [code]"])
 
-            elif scalar == "Erec":
-                header              = np.array(["time [code]", "x [code]", "y [code]", "Erec [code]"])
+            elif scalar == "sizefr":
+                header              = np.array(["time [code]", "valid_result", "y_min [code]", "y_max [code]", "delta_y [code]"])
+
+
         return [file_name, folder_name, header]
 
     def calcMass(self):
@@ -627,6 +630,28 @@ class Quant:
 
         write_mode  = "w"
         self.writeData(file_name, folder_name, ray_data, 1, header, write_mode)
+
+    def calcSizeFluxRope(self):
+        data        = np.zeros(shape=(1, 4))
+        time        = self.dat.getTime()
+
+        # Streamline data
+        slData            = sl.Streamlines(self.path_object, self.index, self.dict_dft)
+        data_dict_sl      = slData.retrieveStreamLines()
+        index_separatrix = 2*88 
+        if (len(data_dict_sl[index_separatrix + 1]["x"]) > len(data_dict_sl[index_separatrix]["x"])): index_separatrix += 1
+        x2_sep            = data_dict_sl[index_separatrix]["y"]
+
+        x2_sep_max        = np.max(x2_sep)
+        x2_sep_min        = np.min(x2_sep)
+
+        diff_rc_frmin     = x2_sep_min - x2_sep[0]
+        valid_result      = 0
+        if diff_rc_frmin >= 0.0: valid_result = 1
+
+        data[0, :]        = np.array([time, valid_result, x2_sep_min, x2_sep_max, x2_sep_max - x2_sep_min])
+
+
 
     def interpolate_slice(self, variable_name, coordinate_name, axis_int, axis_dx_name, bound, slice_data, mask=None, tolerance=0.001):
         data        = slice_data
