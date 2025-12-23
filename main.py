@@ -250,6 +250,7 @@ def processData(index, index_min=-1, index_max=-1):
     datFile      = None
     quant_object = None
     enable_units = False
+    quant_object    = qs.Quant(datFile, pathObject, arguments_dictionary, default_settings, path_data, index) 
     if dat_loaded:
         datFilePath     = pathObject.getFileFromIndex(index)[0]
         datFile         = dp.Dat(datFilePath, arguments_dictionary, default_settings, enable_units=enable_units) 

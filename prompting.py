@@ -121,7 +121,7 @@ class Order:
 
         if (not self.quantify) and (not self.visualise) and (not self.synthesise): eh.Error().chooseMode()
 
-        if (not self.dat_loaded) and (self.quantify or self.visrays or self.plot_volume or self.plot_slice or self.synthesise):
+        if (not self.dat_loaded) and (self.visrays or self.plot_volume or self.plot_slice or self.synthesise):
             eh.Error().datNotLoaded()
 
 

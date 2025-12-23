@@ -632,8 +632,8 @@ class Quant:
         self.writeData(file_name, folder_name, ray_data, 1, header, write_mode)
 
     def calcSizeFluxRope(self):
-        data        = np.zeros(shape=(1, 4))
-        time        = self.dat.getTime()
+        data        = np.zeros(shape=(1, 5))
+        time        = self.index
 
         # Streamline data
         slData            = sl.Streamlines(self.path_object, self.index, self.dict_dft)
@@ -647,11 +647,11 @@ class Quant:
 
         diff_rc_frmin     = x2_sep_min - x2_sep[0]
         valid_result      = 0
-        if diff_rc_frmin >= 0.0: valid_result = 1
-
+        if diff_rc_frmin >= -0.05: valid_result = 1
+        
         data[0, :]        = np.array([time, valid_result, x2_sep_min, x2_sep_max, x2_sep_max - x2_sep_min])
 
-
+        return data
 
     def interpolate_slice(self, variable_name, coordinate_name, axis_int, axis_dx_name, bound, slice_data, mask=None, tolerance=0.001):
         data        = slice_data
