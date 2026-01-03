@@ -659,19 +659,26 @@ class Quant:
     def calcMagneticFreeEnergy(self):
         data        = np.zeros(shape=(1, 4))
         time        = self.index
+        
+        surface     = self.dat.full_ad["dx"]**2
+        delta_l     = 1.0
+        vol         = surface * delta_l  # 2.5D
 
+        print('yeah')
         # I have saved the potential energy in the j-variables
-        data_j1          = self.dat.full_ad["j1"]
-        data_j2          = self.dat.full_ad["j2"]
-        data_j3          = self.dat.full_ad["j3"]
+        data_bf1         = self.dat.full_ad["bf1"]
+        data_bf2         = self.dat.full_ad["bf2"]
+        data_bf3         = self.dat.full_ad["bf3"]
         data_b1tot       = self.dat.full_ad["b1tot"]
         data_b2tot       = self.dat.full_ad["b2tot"]
         data_b3tot       = self.dat.full_ad["b3tot"]
-        data_potenergy   = np.sqrt(data_j1**2 + data_j2**2 + data_j3**2)
-        data_tot         = np.sqrt(data_b1tot**2 + data_b2tot**2 + data_b3tot**2)**2 / 2.
+        data_potenergy   = np.sum( vol * np.sqrt(data_bf1**2 + data_bf2**2 + data_bf3**2)**2 ) / 2.
+        data_tot         = np.sum( vol * np.sqrt(data_b1tot**2 + data_b2tot**2 + data_b3tot**2)**2 ) / 2.
         data_mfe         = data_tot - data_potenergy
 
-        return np.array([time, data_potenergy, data_mfe, data_tot])
+            
+        data[0, :] = np.array([time, data_potenergy, data_mfe, data_tot])
+        return data
 
     def interpolate_slice(self, variable_name, coordinate_name, axis_int, axis_dx_name, bound, slice_data, mask=None, tolerance=0.001):
         data        = slice_data

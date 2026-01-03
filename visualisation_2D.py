@@ -126,8 +126,8 @@ class TwoD:
         # of ax and the padding between cax and ax will be fixed at 0.05 inch.
         divider = make_axes_locatable(ax)
         cax = divider.append_axes("right", size="5%", pad=0.05)
-        fig.colorbar(c, ax=ax, cax=cax, label=label, ticks=np.linspace(vmin,vmax, 6), format=user_settings["colorbar_slice_label_format"])
-
+        test = fig.colorbar(c, ax=ax, cax=cax, label=label, ticks=np.linspace(vmin,vmax, 6), format=user_settings["colorbar_slice_label_format"])
+       
         # Streamlines
         if self.dict_arg["plot_streamlines"]:
             slData         = sl.Streamlines(self.pathObject, self.index, user_settings)
@@ -136,11 +136,12 @@ class TwoD:
                 x1_sl = data_dict_sl[j]["x"]
                 x2_sl = data_dict_sl[j]["y"]
 
-#                linewidth = user_settings["streamlines_linewidth"]
-#                if j >= 2*88-1: 
-#                    linewidth = 4 * linewidth
-#                    ax.scatter(x1_sl[0], x2_sl[0], s=10, color="C1")
-#
+                linewidth = user_settings["streamlines_linewidth"]
+                if j >= 2*88-1: 
+                    linewidth = 6 * linewidth
+                    ax.scatter(x1_sl[0], x2_sl[0], marker="x", s=100, color="white", zorder=10)
+                    ax.plot(x1_sl, x2_sl, linewidth=linewidth, color="black")
+
                 ax.plot(x1_sl, x2_sl, linewidth=user_settings["streamlines_linewidth"], color=user_settings["color_streamlines"])
     
         if self.dict_arg["plot_vector"]: 
