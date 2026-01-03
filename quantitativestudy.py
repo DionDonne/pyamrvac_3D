@@ -112,7 +112,7 @@ class Quant:
                                                             "zmax_inflow [g/s]", "zmax_outflow [g/s]"])
                 
             elif scalar == 'energy':
-                header              = np.array(["time [code]", "kinetic [code]", "potential [code]", "magnetic [code]", "div S [code]"])
+                header              = np.array(["time [code]", "kinetic [code]", "potential [code]", "magnetic [code]", "div S [code]", "ohm [code]", "tc [code]", "ce [code]", "gw [code]"])
 
             elif scalar == "evaporation":
                 header              = np.array(["time [code]", "averaged_171 [DN/S]", "averaged_304 [DN/S]", "average_density [code]", "average_temperature [code]", "average_H0 [code]", "average_Lambda [code]", "average_j [code]", "average_tc [code]", "average_ce [code]", "average_divS [code]", "average_gw [code]"])
@@ -232,8 +232,11 @@ class Quant:
         return data
 
     def calcEnergies(self):
-        data        = np.zeros(shape=(1, 5))
+        (["time [code]", "kinetic [code]", "potential [code]", "magnetic [code]", "div S [code]", "ohm [code]", "tc [code]", "ce [code]"])
+
+        data        = np.zeros(shape=(1, 9))
         data[0, 0]  = self.dat.getTime() 
+
         surface     = self.dat.full_ad["dx"]**2
         delta_l     = 1.0
         vol         = surface * delta_l  # 2.5D
@@ -242,10 +245,12 @@ class Quant:
         mag_energy = np.sum(vol * self.dat.full_ad["btot"]**2 / 2.)
         kin_energy = np.sum(vol * self.dat.full_ad["rho"] * self.dat.full_ad["v"]**2 / 2.)
         pot_energy = np.sum(vol * self.dat.full_ad["e"])
-        poynting   = 0.
-        if "divS" in self.dat.getAllFields(): poynting = np.sum(vol * self.dat.full_ad["divS"])
+        divS_tot   = np.sum(vol * self.dat.full_ad["divS"])
+        tc_tot     = np.sum(vol * self.dat.full_ad["tc"])
+        ce_tot     = np.sum(vol * self.dat.full_ad["ce"])
+        ohm_tot    = 0.001 * np.sum(vol * self.dat.full_ad["j"]**2)
 
-        data[0, 1:5] = np.array([kin_energy, pot_energy, mag_energy, poynting]) #* unit_energy
+        data[0, 1:9] = np.array([kin_energy, pot_energy, mag_energy, divS_tot, ohm_tot, tc_tot, ce_tot]) #* unit_energy
 
         return data
 
